@@ -215,7 +215,7 @@ describe('drops', () => {
     const count = (o: { owned?: string[]; gear?: Partial<Loadout> }) => { let n = 0; for (let seed = 0; seed < 400; seed++) n += +(rollItem(makeRng(seed), { cls: 'thief', ilvl: 10, rarity: 'legendary', ...o }).legendary!.skill === 'blight'); return n; };
     const blind = count({}), ring = LEGENDARIES.find((l) => l.skill === 'blight')!;
     expect(count({ owned: ['blight'] })).toBeGreaterThan(blind * 1.5);
-    expect(count({ gear: { ring: { legendary: ring } as never } })).toBeLessThan(blind * 0.5);
+    expect(count({ gear: { ring: { legendary: ring } as never } })).toBeLessThan(blind * 0.7);
   });
   it('fills empty slots first', () => {
     const gear = dressed('monk', 3).gear; delete gear.boots;
@@ -281,8 +281,8 @@ describe('gear', () => {
 describe('comparison', () => {
   /** Damage per second measured by rolling real hits, for the left click and every skill that deals damage. */
   const measure = (b: Build) => {
-    const s = statsOf(b), rng = makeRng(77), w = b.gear.weapon, atk = attackOf(w), foe: Victim = { armour: 0, shock: 0, frozen: false, marked: 0, ailments: 0 };
-    const mean = (h: HitSpec) => { let t = 0; for (let i = 0; i < 1500; i++) t += resolveHit(s, w, h, foe, rng).amount; return t / 1500; };
+    const s = statsOf(b), rng = makeRng(77), /* the same rolls for both sides, so few are needed */ w = b.gear.weapon, atk = attackOf(w), foe: Victim = { armour: 0, shock: 0, frozen: false, marked: 0, ailments: 0 };
+    const mean = (h: HitSpec) => { let t = 0; for (let i = 0; i < 250; i++) t += resolveHit(s, w, h, foe, rng).amount; return t / 250; };
     let total = mean({ mult: atk.mult, elem: atk.elem, tags: atk.tags }) * w.aps * (1 + s.aspd / 100);
     for (const id in b.levels) if (!SUPPORT.has(id)) { const d = SKILL[id], { p } = skillParams(b.levels[id], b.gear, s, id); total += mean({ mult: p.m, elem: d.elem, tags: d.tags }) / (cooldownOf(p.cd, s) + d.time / (1 + s.aspd / 100)); }
     return total;

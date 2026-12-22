@@ -29,7 +29,7 @@ export function classTags(cls: ClassId): Set<string> {
 /** `boost` shifts odds upward (elites, bosses, luck). Minutes raise the floor as the run goes on. */
 export function rollRarity(rng: Rng, minutes: number, boost = 0): Rarity {
   const q = 1 + boost;
-  const legendary = Math.min(0.4, (0.012 + 0.0035 * minutes) * q);
+  const legendary = Math.min(0.4, (0.005 + 0.0014 * minutes) * q);
   const rare = Math.min(0.75, (0.1 + 0.022 * minutes) * q);
   const magic = Math.min(0.95, (0.42 + 0.03 * minutes) * Math.sqrt(q));
   const r = rng();
@@ -74,7 +74,7 @@ export function rollItem(rng: Rng, o: DropContext): Item {
   if (rarity === 'legendary') {
     const pool = LEGENDARIES.filter((l) => l.cls === cls && (!slot || l.slot === slot));
     // Favour powers for skills already on the hotbar, and powers not yet worn: that is how a run comes together.
-    if (pool.length) { legendary = pickWeighted(rng, pool, (l) => (owned.includes(l.skill) ? 4 : 1) * (gear[l.slot]?.legendary === l ? 0.15 : 1)); slot = legendary.slot; }
+    if (pool.length) { legendary = pickWeighted(rng, pool, (l) => (owned.includes(l.skill) ? 4 : 1) * (gear[l.slot]?.legendary === l ? 0.4 : 1)); slot = legendary.slot; }
     else rarity = 'rare';
   }
   // Every skill multiplies weapon damage, so weapons come up more, and any piece the run has outgrown is likelier to be replaced.
