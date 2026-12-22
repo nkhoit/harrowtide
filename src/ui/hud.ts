@@ -53,7 +53,7 @@ export function skillCard(id: string): string {
 const VERDICT: Record<Comparison['verdict'], [mark: string, word: string]> = { upgrade: ['\u25b2', 'Upgrade'], downgrade: ['\u25bc', 'Downgrade'], trade: ['\u25c6', 'Trade-off'], even: ['=', 'No real change'] };
 /** The verdict first, big enough to read mid-fight; what makes it up below. */
 export function compareHtml(g: Game, i: Item, c: Comparison): string {
-  const old = g.gear[i.slot], [mark, word] = VERDICT[c.verdict], show = c.lines.slice(0, 6);
+  const old = g.gear[i.slot], [mark, word] = VERDICT[c.verdict], show = c.lines.slice(0, c.gains || c.loses ? 4 : 6);
   const pct = (v: number, what: string) => { const n = Math.round(Math.abs(v)); return `<div class="${n ? (v > 0 ? 'up' : 'down') : 'dim'}"><b>${n ? (v > 0 ? '+' : '\u2212') + n + '%' : '\u00b10'}</b>${what}</div>`; };
   return `<div class="verdict v-${c.verdict}"><b>${mark} ${word}</b><span>${GEAR[i.slot].name}</span></div>
     <div class="two">${pct(c.damage, 'damage')}${pct(c.survival, 'survival')}</div>
@@ -298,8 +298,12 @@ export class Hud implements GameUi {
     const n = g.field.near;
     if (n !== this.near || (n && n.rev !== this.nearRev)) {
       const box = this.$.compare;
-      // Beside the hero, on the item's side. It keeps that side while shown, so the text never jumps.
-      if (n && !this.near) box.classList.toggle('left', n.x < g.p.x);
+      // Beside the hero, on the item's side and clear of its label. It stays put while shown, so the text never jumps.
+      if (n && n !== this.near) {
+        const l = this.labels.get(n)!.getBoundingClientRect(), left = n.x < g.p.x, mid = innerWidth / 2;
+        box.classList.toggle('left', left);
+        box.style.setProperty('--off', `${Math.min(mid - 300, Math.max(170, (left ? mid - l.left : l.right - mid) + 12)).toFixed(0)}px`);
+      }
       this.near = n; this.nearRev = n?.rev ?? -1;
       box.classList.toggle('hidden', !n);
       if (n) { box.innerHTML = compareHtml(g, n.i, n.cmp); if (!n.seen) { n.seen = true; g.sfx('hover', 0.4); } }
@@ -362,7 +366,7 @@ export class Hud implements GameUi {
     }).join('');
     const row = (n: string, v: string | number, show: unknown = v) => (show ? `<dt>${n}</dt><dd>${v}</dd>` : ''), pc = (n: string, v: number) => row(n, `${v > 0 ? '+' : ''}${Math.round(v)}%`, Math.round(v));
     const totals = `<div class="two big"><div><b>${big(damageRating(g.build, stand))}</b>damage</div><div><b>${big(survivalRating(g.build, stand))}</b>survival</div></div>
-      <dl>${row('Life', `${Math.ceil(g.p.hp)} / ${Math.round(g.p.max)}`)}${row('Armour', `${Math.round(s.armour)} (${Math.round(armourCut(s.armour) * 100)}% less damage taken)`, s.armour)}${row('Life per second', (1.2 + s.regen + g.p.max * 0.004).toFixed(1))}${row('Life per kill', s.onKill.toFixed(1), s.onKill)}${row('Leech', s.leech.toFixed(1) + '%', s.leech)}${pc('Movement speed', s.move)}${pc('Dodge recovery', s.dodge)}
+      <dl>${row('Life', `${Math.min(Math.round(g.p.max), Math.ceil(g.p.hp))} / ${Math.round(g.p.max)}`)}${row('Armour', `${Math.round(s.armour)} (${Math.round(armourCut(s.armour) * 100)}% less damage taken)`, s.armour)}${row('Life per second', (1.2 + s.regen + g.p.max * 0.004).toFixed(1))}${row('Life per kill', s.onKill.toFixed(1), s.onKill)}${row('Leech', s.leech.toFixed(1) + '%', s.leech)}${pc('Movement speed', s.move)}${pc('Dodge recovery', s.dodge)}
       ${pc('Damage', s.dmg)}${pc('More damage', s.more)}${pc('Physical damage', s.phys)}${pc('Fire damage', s.fire)}${pc('Cold damage', s.cold)}${pc('Lightning damage', s.lightning)}${pc('Poison damage', s.poison)}${pc('Melee damage', s.melee)}${pc('Projectile damage', s.projectile)}${pc('Area damage', s.area)}${pc('Summon damage', s.summon)}${pc('Ailment damage', s.ailment)}
       ${pc('Attack and cast speed', s.aspd)}${pc('Cooldown recovery', s.cdr)}${row('Critical chance', `${Math.min(100, Math.round(w.crit + s.crit))}%`)}${row('Critical damage', `\u00d7${(1.5 + s.critMult / 100).toFixed(2)}`)}${pc('Area of effect', s.aoe)}${pc('Skill duration', s.duration)}${row('Extra projectiles', s.proj)}${row('Extra pierce', s.pierce)}${pc('Skill repeat chance', s.echo)}
       ${pc('Chance to bleed', s.cBleed)}${pc('Chance to ignite', s.cIgnite)}${pc('Chance to chill', s.cChill)}${pc('Chance to shock', s.cShock)}${pc('Chance to poison', s.cPoison)}${pc('Luck', s.luck)}${pc('Experience', s.xp)}${pc('Pickup radius', s.pickup)}</dl>`;

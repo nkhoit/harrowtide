@@ -70,7 +70,7 @@ for (;;) {
     for (const f of g.arms.foes) { const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz); if (d < 3) { fx += (-f.vz / 7) * 2; fz += (f.vx / 7) * 2; } }
     // Wander toward something worth having.
     const wants = (d) => { const c = d.cmp; return !g.gear[d.i.slot] || (!c.loses && (c.gains || c.verdict === 'upgrade' || (c.verdict === 'trade' && c.damage + c.survival > 0))); };
-    const goals = [...g.field.drops.filter((d) => !d.tried && wants(d)).map((d) => ({ x: d.x, z: d.z, w: 0.6 })), ...g.field.chests.map((c) => ({ ...c, w: 1 })), ...g.field.shrines.filter((q) => !q.used).map((c) => ({ x: c.x, z: c.z, w: 1.1 })), ...g.field.gems.filter((q) => q.kind !== 'life' || p.hp < p.max * 0.7).map((c) => ({ x: c.x, z: c.z, w: 0.35 }))];
+    const goals = [...g.field.drops.filter((d) => !d.tried && wants(d)).map((d) => ({ x: d.x, z: d.z, w: 0.2 })), ...g.field.chests.map((c) => ({ ...c, w: 1 })), ...g.field.shrines.filter((q) => !q.used).map((c) => ({ x: c.x, z: c.z, w: 1.1 })), ...g.field.gems.filter((q) => q.kind !== 'life' || p.hp < p.max * 0.7).map((c) => ({ x: c.x, z: c.z, w: 0.35 }))];
     let goal = null, gd = 1e9;
     for (const q of goals) { const d = Math.hypot(q.x - p.x, q.z - p.z) * q.w; if (d < gd) { gd = d; goal = q; } }
     if (goal) { const d = Math.hypot(goal.x - p.x, goal.z - p.z) || 1, w = d < 2 ? 0.25 : 1.15; fx += ((goal.x - p.x) / d) * w; fz += ((goal.z - p.z) / d) * w; }

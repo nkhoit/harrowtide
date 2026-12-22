@@ -21,8 +21,8 @@ export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries([
   e('knight', 'en_knight', 'Drowned Knight', 135, 2.7, 22, 0.55, 8, 'melee', 2.3, 1.8, 2.5, 'plate', 1.4, 70, { armour: 30 }),
   e('brute', 'en_brute', 'Harbour Brute', 210, 2.5, 30, 0.95, 11, 'pound', 2.9, 2.6, 5, 'flesh', 1.8, 36),
   e('warden', 'boss_warden', 'The Gibbet Warden', 7000, 3.0, 48, 1.3, 200, 'boss', 5, 2.2, 60, 'flesh', 2.4, 2),
-  e('brine', 'boss_brine', 'Mother Brine', 38000, 2.6, 62, 1.1, 700, 'boss', 9, 2.0, 60, 'flesh', 2.4, 2),
-  e('king', 'boss_king', 'The Harrow King', 260000, 3.2, 85, 1.5, 0, 'boss', 6, 1.8, 90, 'plate', 2.8, 2),
+  e('brine', 'boss_brine', 'Mother Brine', 48000, 2.6, 88, 1.1, 700, 'boss', 9, 2.0, 60, 'flesh', 2.4, 2),
+  e('king', 'boss_king', 'The Harrow King', 350000, 3.2, 135, 1.5, 0, 'boss', 6, 1.8, 90, 'plate', 2.8, 2),
 ].map((d) => [d.id, d]));
 
 export interface EliteMod { id: string; name: string; color: [number, number, number] }
@@ -49,7 +49,7 @@ export const TIMELINE: { t: number; mix: Record<string, number> }[] = [
 ];
 export const BOSS_AT: { t: number; id: string }[] = [{ t: 4, id: 'warden' }, { t: 8, id: 'brine' }, { t: 12, id: 'king' }];
 
-export const hpScale = (min: number) => 1 + 0.24 * min + 0.1 * min * min + 0.016 * min ** 3;
-export const dmgScale = (min: number) => 1 + 0.09 * min + 0.021 * min * min;
+export const hpScale = (min: number) => 1 + 0.24 * min + 0.1 * min * min + 0.022 * min ** 3;
+export const dmgScale = (min: number) => 1 + 0.09 * min + 0.048 * min * min;
 export const crowdTarget = (min: number) => Math.min(340, 24 + 21 * min + 1.1 * min * min);
 export const itemLevel = (min: number) => 1 + min * 2.1;

@@ -171,7 +171,7 @@ export class Field {
       d.mesh.position.y = Math.sin((1 - d.hop / 0.35) * Math.PI) * 1.4 * +(d.hop > 0);
       const l = Math.hypot(d.x - p.x, d.z - p.z);
       if (d.rev !== g.buildRev) { d.rev = g.buildRev; d.cmp = compare(g.build, d.i); if (d.beam && isJunk(d.cmp)) { d.beam.d = d.beam.t + 0.4; d.beam = undefined; } }
-      if (!g.gear[d.i.slot]) { if (l < 1.7 && d.t > 0.35) bare = d; }
+      if (!g.gear[d.i.slot]) { if (l < 2.2 && d.t > 0.35) bare = d; }
       const junk = isJunk(d.cmp);
       // The item already on show keeps the card until another is clearly closer. Worse items wait until they are underfoot.
       if (g.gear[d.i.slot] && l < (junk ? 1.5 : 2.8) && l - (d === this.near ? 0.5 : 0) < bd) { bd = l; best = d; }

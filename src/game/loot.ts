@@ -77,7 +77,8 @@ export function rollItem(rng: Rng, o: DropContext): Item {
     if (pool.length) { legendary = pickWeighted(rng, pool, (l) => (owned.includes(l.skill) ? 4 : 1) * (gear[l.slot]?.legendary === l ? 0.15 : 1)); slot = legendary.slot; }
     else rarity = 'rare';
   }
-  slot ??= pickWeighted(rng, GEAR_SLOTS, (k) => (k === 'weapon' ? 1.6 : gear[k] ? 1 : 2.5));
+  // Every skill multiplies weapon damage, so weapons come up more, and any piece the run has outgrown is likelier to be replaced.
+  slot ??= pickWeighted(rng, GEAR_SLOTS, (k) => (k === 'weapon' ? 3 : gear[k] ? 1 : 2) * (1 + Math.max(0, ilvl - (gear[k]?.ilvl ?? ilvl)) / 4));
   const def = GEAR[slot], material = MATERIAL[cls], quality = QUALITY[rarity], [lo, hi] = AFFIX_COUNT[rarity];
   const count = lo + Math.floor(rng() * (hi - lo + 1)) + (slot === 'weapon' && rarity !== 'common' ? 1 : 0);
   const affixes = rollAffixes(rng, slot, count, ilvl, cls, owned, rarity);

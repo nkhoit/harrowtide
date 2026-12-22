@@ -101,27 +101,27 @@ export function swap(gear: Loadout, i: Item): Loadout { return { ...gear, [i.slo
 
 export function judge(damage: number, survival: number): Verdict {
   const up = Math.max(0, damage) + Math.max(0, survival), down = Math.max(0, -damage) + Math.max(0, -survival);
-  return up < 1 && down < 1 ? 'even' : down <= up * 0.25 ? 'upgrade' : up <= down * 0.25 ? 'downgrade' : 'trade';
+  return up < 3 && down < 3 ? 'even' : down <= up * 0.25 ? 'upgrade' : up <= down * 0.25 ? 'downgrade' : 'trade';
 }
 
 /** What changes if `next` replaces whatever is in its slot. Percentages are of the current ratings. */
 export function compare(b: Build, next: Item): Comparison {
   const old = b.gear[next.slot as GearSlot], after = { ...b, gear: swap(b.gear, next) };
   const damage = (damageRating(after) / damageRating(b) - 1) * 100, survival = (survivalRating(after) / survivalRating(b) - 1) * 100;
-  const lines: Line[] = [], was = old ? itemMods(old) : {}, now = itemMods(next);
+  const signed = (v: number) => (v > 0 ? '+' : '\u2212') + Math.abs(v), lines: Line[] = [], was = old ? itemMods(old) : {}, now = itemMods(next);
   if (next.slot === 'weapon' && old?.slot === 'weapon') {
     const d = (next.damage / old.damage - 1) * 100, r = (next.aps / old.aps - 1) * 100;
-    if (Math.abs(d) >= 1) lines.push({ text: `${d > 0 ? '+' : ''}${d.toFixed(0)}% weapon damage`, good: d > 0, size: 9 });
-    if (next.twist !== old.twist) lines.push({ text: attackOf(next).how, good: null, size: 8 });
-    if (Math.abs(r) >= 1) lines.push({ text: `${r > 0 ? '+' : ''}${r.toFixed(0)}% swing speed`, good: r > 0, size: 7 });
+    if (Math.abs(d) >= 1) lines.push({ text: `${signed(Math.round(d))}% weapon damage`, good: d > 0, size: 9 });
+    if (next.twist !== old.twist) lines.push({ text: `Left click: ${attackOf(next).how.toLowerCase()}`, good: null, size: 8 });
+    if (Math.abs(r) >= 1) lines.push({ text: `${signed(Math.round(r))}% swing speed`, good: r > 0, size: 7 });
   }
   for (const k of new Set([...Object.keys(was), ...Object.keys(now)]) as Set<StatKey>) {
     const v = Math.round(((now[k] ?? 0) - (was[k] ?? 0)) * 10) / 10;
-    if (v) lines.push({ text: STAT_TEXT[k].replace('+#', '#').replace('#', (v > 0 ? '+' : '\u2212') + Math.abs(v)), good: v > 0, size: Math.abs(v) / (AFFIX[k]?.hi ?? 40) });
+    if (v) lines.push({ text: STAT_TEXT[k].replace('+#', '#').replace('#', signed(v)), good: v > 0, size: Math.abs(v) / (AFFIX[k]?.hi ?? 40) });
   }
   const skills = new Map<string, number>();
   for (const [i, sign] of [[next, 1], [old, -1]] as const) for (const a of i?.affixes ?? []) if (a.skill) skills.set(a.skill, (skills.get(a.skill) ?? 0) + a.value * sign);
-  for (const [id, v] of skills) if (v) lines.push({ text: `${v > 0 ? '+' : '\u2212'}${Math.abs(v)} to ${SKILL[id].name}`, good: v > 0, size: b.levels[id] ? 2 : 0.01 });
+  for (const [id, v] of skills) if (v) lines.push({ text: `${signed(v)} to ${SKILL[id].name}`, good: v > 0, size: b.levels[id] ? 2 : 0.01 });
   const same = next.legendary === old?.legendary;
   return { verdict: judge(damage, survival), damage, survival, gains: same ? undefined : next.legendary, loses: same ? undefined : old?.legendary, lines: lines.sort((x, y) => y.size - x.size) };
 }

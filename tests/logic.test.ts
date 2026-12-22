@@ -221,7 +221,11 @@ describe('drops', () => {
     const gear = dressed('monk', 3).gear; delete gear.boots;
     let boots = 0, gloves = 0;
     for (let seed = 0; seed < 1000; seed++) { const s = rollItem(makeRng(seed), { cls: 'monk', ilvl: 5, rarity: 'magic', gear }).slot; boots += +(s === 'boots'); gloves += +(s === 'gloves'); }
-    expect(boots).toBeGreaterThan(gloves * 1.7);
+    expect(boots).toBeGreaterThan(gloves * 1.5);
+  });
+  it('replaces what the run has outgrown', () => {
+    const count = (ilvl: number) => { const gear = dressed('monk', 3, 10).gear; gear.weapon = { ...gear.weapon, ilvl }; let n = 0; for (let seed = 0; seed < 1000; seed++) n += +(rollItem(makeRng(seed), { cls: 'monk', ilvl: 12, rarity: 'magic', gear }).slot === 'weapon'); return n; };
+    expect(count(1)).toBeGreaterThan(count(12) * 1.4);
   });
   it('scales damage, armour and affixes with item level', () => {
     expect(baseDamage('sword', 20)).toBeGreaterThan(baseDamage('sword', 1) * 3);
@@ -329,7 +333,7 @@ describe('comparison', () => {
     expect(compare(none, plain('melee', 50)).damage).toBeGreaterThan(5);
   });
   it('sums up mixed changes honestly', () => {
-    expect([judge(10, 5), judge(20, -3), judge(20, -15), judge(3, -20), judge(-8, -1), judge(0.4, -0.3)]).toEqual(['upgrade', 'upgrade', 'trade', 'downgrade', 'downgrade', 'even']);
+    expect([judge(10, 5), judge(20, -3), judge(20, -15), judge(3, -20), judge(-8, -1), judge(2, -1)]).toEqual(['upgrade', 'upgrade', 'trade', 'downgrade', 'downgrade', 'even']);
   });
   it('lists the net change of every stat, and any power won or lost', () => {
     const b = dressed('monk', 9), toll = rollItem(makeRng(1), { cls: 'monk', ilvl: 10, rarity: 'legendary', slot: 'ring' }), was = itemMods(b.gear.ring!), now = itemMods(toll);
