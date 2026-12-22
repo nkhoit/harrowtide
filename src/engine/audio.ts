@@ -73,9 +73,10 @@ export class Audio {
   duck(on: boolean) { this.fx.gain.setTargetAtTime(on ? 0.25 : 1, this.ctx.currentTime, 0.08); }
 
   play(name: string, vol = 1, rate = 1, pan = 0) {
-    const t = this.ctx.currentTime, cue = CUES[name];
-    if (!this.buf[name] || this.ctx.state !== 'running' || t - (this.last[name] ?? -9) < (GAP[name] ?? 0.02)) return;
-    if (!cue && this.voices > (FILLER.has(name) ? 26 : 46)) return;
+    // Background whirr, such as a flight of thrown axes, must not use up the voices of real blows.
+    const t = this.ctx.currentTime, cue = CUES[name], faint = vol < 0.25, gap = Math.max(GAP[name] ?? 0.02, faint ? 0.07 : 0);
+    if (!this.buf[name] || this.ctx.state !== 'running' || t - (this.last[name] ?? -9) < gap) return;
+    if (!cue && this.voices > (faint || FILLER.has(name) ? 26 : 46)) return;
     this.last[name] = t;
     this.voice(name, vol, rate, pan);
     if (cue?.[0]) this.dipFor(cue[0], cue[1]);
