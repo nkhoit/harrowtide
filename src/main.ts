@@ -77,6 +77,8 @@ class Stage {
 
 // ------------------------------------------------------------------ screens
 const title = el('div', { id: 'title', className: 'screen' }, `<img src="${BASE}ui/ui_logo.webp" alt="Harrowtide"><div class="bar"><i></i></div>`);
+const buildSha = import.meta.env.VITE_BUILD_SHA;
+if (buildSha) title.append(el('small', { className: 'build', textContent: `Build ${buildSha.slice(0, 7)}` }));
 ui.append(title);
 let selectUi: HTMLElement | null = null;
 
