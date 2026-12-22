@@ -44,10 +44,12 @@ export class GameMap {
     this.rng = makeRng(seed);
     this.water = this.buildGround();
     this.buildProps();
-    for (const c of this.colliders) {
-      const x0 = this.ci(c.x - c.r - 1.6), x1 = this.ci(c.x + c.r + 1.6), z0 = this.ci(c.z - c.r - 1.6), z1 = this.ci(c.z + c.r + 1.6);
-      for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.cells[z * GRID + x].push(c);
-    }
+    for (const c of this.colliders) this.index(c);
+  }
+  block(x: number, z: number, r: number) { const c = { x, z, r }; this.colliders.push(c); this.index(c); }
+  private index(c: Collider) {
+    const x0 = this.ci(c.x - c.r - 1.6), x1 = this.ci(c.x + c.r + 1.6), z0 = this.ci(c.z - c.r - 1.6), z1 = this.ci(c.z + c.r + 1.6);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) this.cells[z * GRID + x].push(c);
   }
   private ci(v: number) { return Math.max(0, Math.min(GRID - 1, Math.floor((v + HALF) / CELL))); }
 
@@ -106,13 +108,11 @@ export class GameMap {
     const mask = new THREE.CanvasTexture(cv);
     mask.flipY = false;
 
-    const geo = new THREE.CircleGeometry(MAP_R + 14, 96, 0, Math.PI * 2).rotateX(-Math.PI / 2);
     const ring = new THREE.RingGeometry(MAP_R - 1, MAP_R + 14, 128, 8).rotateX(-Math.PI / 2);
     const rp = ring.getAttribute('position');
     for (let i = 0; i < rp.count; i++) { const d = Math.hypot(rp.getX(i), rp.getZ(i)) - MAP_R; rp.setY(i, d > 0 ? -d * 0.11 - Math.sin(Math.atan2(rp.getZ(i), rp.getX(i)) * 23) * 0.05 : 0); }
     ring.computeVertexNormals();
     const inner = new THREE.CircleGeometry(MAP_R - 0.95, 128).rotateX(-Math.PI / 2);
-    geo.dispose();
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 });
     mat.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, { uMud: { value: t.mud }, uGrass: { value: t.grass }, uStone: { value: t.stone }, uMudH: { value: t.mudH }, uGrassH: { value: t.grassH }, uStoneH: { value: t.stoneH }, uMask: { value: mask } });
@@ -168,7 +168,7 @@ export class GameMap {
         put(id, x, z, rng() * 6.283, s[0] + rng() * (s[1] - s[0]), (rng() - 0.5) * tilt * 2); i++;
       }
     };
-    const PI = Math.PI, arch: [number, number, number][] = [[0, -1.75, 0.65], [0, 1.75, 0.65]], tree: [number, number, number][] = [[0, 0, 0.75]];
+    const PI = Math.PI, arch: [number, number, number][] = [[0, -1.75, 0.65], [0, 1.75, 0.65]];
 
     // The starting ring: four braziers around the flagstones.
     for (let i = 0; i < 4; i++) { const a = PI / 4 + (i * PI) / 2, x = Math.cos(a) * 9, z = Math.sin(a) * 9; put('pr_brazier', x, z, a, 1); this.braziers.push({ x, z }); }
@@ -217,7 +217,6 @@ export class GameMap {
     scatter('pr_spikes', 12, 0, 0, MAP_R - 4, 1.6, [0.9, 1.2], 0.03, 16);
     scatter('pr_pillar', 7, 0, 0, MAP_R - 6, 2, [0.7, 1], 0.06, 18);
     for (let i = 0; i < 70; i++) { const a = (i / 70) * 6.283 + rng() * 0.05, r = MAP_R + 1.5 + rng() * 6; put('pr_rock_a', Math.cos(a) * r, Math.sin(a) * r, rng() * 6, 0.5 + rng() * 1.2, 0.2, -0.5, null); }
-    void tree;
 
     for (const id in list) {
       const src = this.assets.propMesh(id), im = new THREE.InstancedMesh(src.geometry, src.material, list[id].length);

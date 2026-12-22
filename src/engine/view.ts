@@ -51,7 +51,7 @@ export class View {
   hemi: THREE.HemisphereLight;
   focus = new THREE.Vector3();
   zoom = 1;
-  private offset = new THREE.Vector3(0, 19.5, 13.4);
+  private offset = new THREE.Vector3(0, 16.9, 11.7);
   private trauma = 0;
   private kick = new THREE.Vector2();
   private flashes: { l: THREE.PointLight; t: number; d: number; i: number }[] = [];
@@ -84,7 +84,7 @@ export class View {
     m.shadow.normalBias = 0.04;
     m.shadow.intensity = 0.92;
     this.scene.add(m, m.target);
-    this.lantern = new THREE.PointLight(0xffa455, 85, 17, 1.75);
+    this.lantern = new THREE.PointLight(0xffa455, 60, 18, 1.6);
     this.scene.add(this.lantern);
     for (let i = 0; i < FLASHES; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 12, 1.8);
@@ -170,11 +170,12 @@ export class View {
     cam.rotateZ(Math.sin(t * 0.9) * s * 0.02);
     const zoomIn = 1 + this.fovPunch * 0.05;
     if (Math.abs(cam.zoom - zoomIn) > 1e-4) { cam.zoom = zoomIn; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld(); // lookAt leaves the inverse stale, which would skew aiming and labels
 
     this.moon.target.position.set(this.focus.x, 0, this.focus.z);
     this.moon.position.set(this.focus.x - 14, 30, this.focus.z - 17);
-    this.lantern.position.set(x + 0.4, 3.1, z + 0.6);
-    this.lantern.intensity = 85 * (0.94 + 0.06 * Math.sin(this.t * 9) * Math.sin(this.t * 5.3));
+    this.lantern.position.set(x + 0.5, 4.3, z + 1.6);
+    this.lantern.intensity = 60 * (0.94 + 0.06 * Math.sin(this.t * 9) * Math.sin(this.t * 5.3));
     for (const f of this.flashes) {
       f.t = Math.max(0, f.t - realDt);
       f.l.intensity = f.i * (f.t / f.d) ** 2;

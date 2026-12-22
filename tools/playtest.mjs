@@ -1,0 +1,113 @@
+/**
+ * Plays the game in a real browser with real keyboard and mouse events, for smoke tests and balance.
+ *
+ *   node tools/playtest.mjs --class warrior --seconds 60 --shots 10,30,60 --out shots
+ *   --url http://localhost:5173/   --speed 4 (steps the simulation faster)   --at 480 (jump to a time, with a plausible build)
+ *   --headed   --video   --god   --size 1920x1080
+ */
+import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
+const cls = arg('class', 'warrior'), seconds = +arg('seconds', 60), out = arg('out', 'shots'), url = arg('url', 'http://localhost:5173/'), speed = +arg('speed', 1), at = +arg('at', 0);
+const [W, H] = arg('size', '1920x1080').split('x').map(Number);
+const shots = String(arg('shots', '')).split(',').filter(Boolean).map(Number);
+mkdirSync(out, { recursive: true });
+
+const browser = await chromium.launch({ channel: 'chrome', headless: !arg('headed', false), args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
+const page = await browser.newPage({ viewport: { width: W, height: H } });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
+page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack ?? e.message).slice(0, 700)));
+
+const t0 = Date.now();
+await page.goto(url);
+await page.waitForSelector('#title .btn', { timeout: 90000 });
+console.log('loaded in', ((Date.now() - t0) / 1000).toFixed(1), 's');
+if (arg('title', false)) await page.screenshot({ path: `${out}/title.png` });
+await page.click('#title .btn');
+await page.waitForSelector('#select .who');
+await page.waitForTimeout(900);
+const spot = await page.evaluate((c) => { const n = [...document.querySelectorAll('#select .who')].find((e) => e.textContent.toLowerCase() === c); const b = n.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y - 120 }; }, cls);
+await page.mouse.move(spot.x, spot.y);
+await page.waitForTimeout(700);
+if (arg('title', false)) await page.screenshot({ path: `${out}/select_${cls}.png` });
+await page.mouse.click(spot.x, spot.y);
+await page.waitForFunction(() => window.game);
+
+if (at) await page.evaluate((t) => {
+  // Fast-forward: hand out the levels, weapon and relics a normal run would have by now.
+  const g = window.game;
+  g.time = t; g.director.surge = 99;
+  while (g.director.bossIndex < 3 && [240, 480, 720][g.director.bossIndex] < t) g.director.bossIndex++;
+  const levels = Math.round((t / 60) * 3.1);
+  for (let i = 0; i < levels; i++) { g.level++; g.pending++; const o = g.makeOffers(); g.choose(o[Math.floor(Math.random() * o.length)]); }
+  for (let i = 0; i < t / 60; i++) g.field.relicAt(0, 3);
+  g.field.weapon(0, 2, t > 400 ? 'legendary' : 'rare');
+}, at);
+if (arg('god', false)) await page.evaluate(() => { window.god = true; });
+if (speed > 1) await page.evaluate((k) => { const g = window.game, u = g.update.bind(g); g.update = (dt) => { for (let i = 0; i < k && g.phase !== 'choose'; i++) u(Math.min(dt, 1 / 40)); }; }, speed);
+if (arg('video', false)) await page.evaluate(() => {
+  const s = document.getElementById('view').captureStream(60), d = window.harrow.stream();
+  if (d) for (const t of d.getAudioTracks()) s.addTrack(t);
+  const r = (window.rec = new MediaRecorder(s, { mimeType: 'video/webm;codecs=vp9,opus', videoBitsPerSecond: 14e6 }));
+  window.chunks = []; r.ondataavailable = (e) => window.chunks.push(e.data); r.start(500);
+});
+
+const held = new Set();
+const key = async (k, on) => { if (on === held.has(k)) return; on ? held.add(k) : held.delete(k); await (on ? page.keyboard.down(k) : page.keyboard.up(k)); };
+const btn = async (b, on) => { if (on === held.has(b)) return; on ? held.add(b) : held.delete(b); await (on ? page.mouse.down({ button: b }) : page.mouse.up({ button: b })); };
+const log = [], fps = [];
+let next = 0, lastLog = 0, ended = null, picks = 0;
+const start = Date.now();
+
+for (;;) {
+  const s = await page.evaluate(() => {
+    const g = window.game, p = g.p;
+    if (window.god) p.hp = p.max;
+    const near = g.horde.near(p.x, p.z, 11, []).filter((e) => e.alive), R = g.cls === 'wizard' || g.cls === 'hunter' ? 6 : 1.9;
+    let fx = 0, fz = 0, best = null, bd = 1e9;
+    for (const e of near) { const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1; if (d < R + 3) { const w = (R + 3 - d) / d; fx += dx * w; fz += dz * w; } const v = d - (e.elite || e.boss ? 3 : 0); if (v < bd) { bd = v; best = e; } }
+    for (const f of g.arms.foes) { const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz); if (d < 3) { fx += (-f.vz / 7) * 2; fz += (f.vx / 7) * 2; } }
+    // Wander toward something worth having.
+    const goals = [...g.field.chests.map((c) => ({ ...c, w: 1 })), ...g.field.shrines.filter((q) => !q.used).map((c) => ({ x: c.x, z: c.z, w: 1.1 })), ...g.field.gems.filter((q) => q.kind !== 'life' || p.hp < p.max * 0.7).map((c) => ({ x: c.x, z: c.z, w: 0.35 }))];
+    let goal = null, gd = 1e9;
+    for (const q of goals) { const d = Math.hypot(q.x - p.x, q.z - p.z) * q.w; if (d < gd) { gd = d; goal = q; } }
+    if (goal) { const d = Math.hypot(goal.x - p.x, goal.z - p.z) || 1, w = d < 2 ? 0.25 : 1.15; fx += ((goal.x - p.x) / d) * w; fz += ((goal.z - p.z) / d) * w; }
+    const c = Math.hypot(p.x, p.z); if (c > 66) { fx -= (p.x / c) * 3; fz -= (p.z / c) * 3; }
+    let sx = innerWidth / 2 + 200, sy = innerHeight / 2;
+    if (best) { const v = p.hero.tip.clone().set(best.x, 0.6, best.z).project(g.view.camera); sx = (v.x * 0.5 + 0.5) * innerWidth; sy = (-v.y * 0.5 + 0.5) * innerHeight; }
+    const d = g.field.near; let take = false;
+    if (d && !d.tried) { d.tried = true; take = window.better(d.w); }
+    return { phase: g.phase, t: g.time, hp: p.hp, max: p.max, lvl: g.level, kills: g.kills, alive: g.horde.alive, fx, fz, sx, sy, near: near.length, take, bossHp: g.horde.bosses.filter((b) => b.alive).map((b) => b.hp / b.max), offers: g.phase === 'choose' ? document.querySelectorAll('.card').length : 0, close: near.filter((e) => Math.hypot(e.x - p.x, e.z - p.z) < 2).length, dps: g.dealt, won: g.won, w: g.weapon.name, r: g.weapon.rarity, relics: Object.values(g.relics).reduce((a, b) => a + b, 0), bar: g.bar.slots.map((i) => (i ? i + g.bar.levels[i] : '-')).join(' ') };
+  }).catch(async (e) => { if (String(e).includes('better is not')) { await page.evaluate(() => { window.better = (w) => { const cur = window.game.weapon, v = (q) => q.damage * q.aps * (1 + q.affixes.length * 0.12) * (q.legendary ? 1.5 : 1); return v(w) > v(cur) * 1.05; }; }); return null; } throw e; });
+  if (!s) continue;
+  const el = (Date.now() - start) / 1000;
+  if (s.phase === 'over') { ended = s; break; }
+  if (s.phase === 'choose') {
+    for (const k of [...held]) if (['left', 'right', 'middle'].includes(k)) await btn(k, false); else await key(k, false);
+    if (s.offers) { await page.waitForTimeout(320); if (picks++ === 1 || picks === 12) await page.screenshot({ path: `${out}/${cls}_level${picks}.png` }); await page.keyboard.press('Digit' + (1 + Math.floor(Math.random() * 3))); await page.waitForTimeout(40); }
+    continue;
+  }
+  await page.mouse.move(Math.max(5, Math.min(W - 5, s.sx)), Math.max(5, Math.min(H - 150, s.sy)));
+  await key('KeyD', s.fx > 0.35); await key('KeyA', s.fx < -0.35); await key('KeyS', s.fz > 0.35); await key('KeyW', s.fz < -0.35);
+  await btn('left', s.near > 0); await btn('right', s.near > 0); await btn('middle', s.near > 1);
+  for (const k of ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF']) await key(k, s.near > 1);
+  if (s.take) await page.keyboard.press('KeyG');
+  if ((s.close > 5 || s.hp < s.max * 0.35) && Math.random() < 0.15) await page.keyboard.press('Space');
+  if (el - lastLog > 5) {
+    lastLog = el;
+    const f = await page.evaluate(() => new Promise((r) => { let n = 0, worst = 0, a = performance.now(), l = a; const k = () => { const t = performance.now(); worst = Math.max(worst, t - l); l = t; if (++n < 40) requestAnimationFrame(k); else r({ fps: 40000 / (t - a), worst }); }; requestAnimationFrame(k); }));
+    fps.push({ ...f, alive: s.alive });
+    log.push(s);
+    console.log(`${el.toFixed(0)}s game ${(s.t / 60).toFixed(2)}m L${s.lvl} hp ${s.hp.toFixed(0)}/${s.max.toFixed(0)} kills ${s.kills} alive ${s.alive} near ${s.near} relics ${s.relics} ${s.r} ${s.w} | ${s.bar} | ${f.fps.toFixed(0)}fps worst ${f.worst.toFixed(0)}ms${s.bossHp.length ? ' BOSS ' + s.bossHp.map((b) => (b * 100).toFixed(0) + '%') : ''}`);
+  }
+  if (next < shots.length && el >= shots[next]) { await page.screenshot({ path: `${out}/${cls}_${shots[next]}s.png` }); next++; }
+  if (el > seconds) break;
+  await page.waitForTimeout(35);
+}
+if (ended) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${cls}_end.png` }); console.log('ENDED', ended.won ? 'VICTORY' : 'DEATH', 'at', (ended.t / 60).toFixed(2), 'min, level', ended.lvl, 'kills', ended.kills, '|', ended.bar, '|', ended.w); if (arg('restart', false)) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); console.log('restarted, time', await page.evaluate(() => window.game.time.toFixed(2))); } }
+if (arg('video', false)) { const b64 = await page.evaluate(() => new Promise((r) => { window.rec.onstop = async () => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob(window.chunks)); }; window.rec.stop(); })); writeFileSync(`${out}/${cls}.webm`, Buffer.from(b64, 'base64')); }
+console.log('fps min', Math.min(...fps.map((f) => f.fps)).toFixed(0), 'avg', (fps.reduce((a, f) => a + f.fps, 0) / fps.length).toFixed(0), 'peak alive', Math.max(...fps.map((f) => f.alive)));
+console.log(errors.length ? 'CONSOLE:\n' + [...new Set(errors)].slice(0, 15).join('\n') : 'console clean');
+await browser.close();

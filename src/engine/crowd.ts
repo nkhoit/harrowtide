@@ -91,9 +91,9 @@ export class Crowd {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .62, .85) * (.35 + lum * 1.6), vState.y);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
-          totalEmissiveRadiance += vTint.rgb * (.22 + rim * 2.2) + vec3(.16, .24, .28) * rim * .55 + vec3(.2, .5, .8) * rim * vState.y;
+          totalEmissiveRadiance += vTint.rgb * (.16 + rim * 1.7) + vec3(.1, .16, .19) * rim * .32 + vec3(.2, .5, .8) * rim * vState.y;
           if (vTint.a > 0.) totalEmissiveRadiance += vTint.rgb * 6. * smoothstep(vTint.a + .12, vTint.a, dn);
-          totalEmissiveRadiance += vec3(1., .93, .85) * vState.x * (1.1 + lum);`);
+          totalEmissiveRadiance += vec3(1., .9, .8) * vState.x * (.55 + lum * 1.4);`);
     };
     mat.onBeforeCompile = (sh) => patch(sh as never, true);
     mat.customProgramCacheKey = () => 'crowd';

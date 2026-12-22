@@ -10,8 +10,8 @@ const e = (id: string, model: string, name: string, hp: number, speed: number, d
   ({ id, model, name, hp, speed, dmg, r, xp, brain, reach, windup, mass, mat, h, cap, armour: 0, scale: 1, ...extra });
 
 export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries([
-  e('shambler', 'en_shambler', 'Drowned', 24, 2.0, 8, 0.45, 1, 'melee', 1.5, 1.5, 1, 'flesh', 1.2, 240),
-  e('skeleton', 'en_skeleton', 'Barnacled Bones', 19, 3.1, 9, 0.42, 1, 'melee', 1.7, 1.4, 0.8, 'bone', 1.1, 200),
+  e('shambler', 'en_shambler', 'Drowned', 17, 2.3, 8, 0.45, 1, 'melee', 1.5, 1.5, 1, 'flesh', 1.2, 240),
+  e('skeleton', 'en_skeleton', 'Barnacled Bones', 16, 3.1, 9, 0.42, 1, 'melee', 1.7, 1.4, 0.8, 'bone', 1.1, 200),
   e('crawler', 'en_crawler', 'Brinecrawler', 10, 4.2, 5, 0.42, 1, 'melee', 1.2, 1.1, 0.5, 'plate', 0.5, 200),
   e('ghoul', 'en_ghoul', 'Tide Ghoul', 34, 4.7, 11, 0.45, 2, 'melee', 1.5, 1.0, 0.9, 'flesh', 0.9, 160),
   e('hound', 'en_hound', 'Flayed Hound', 28, 5.7, 12, 0.5, 2, 'lunge', 3.6, 2.0, 0.8, 'flesh', 0.7, 120),
@@ -51,5 +51,5 @@ export const BOSS_AT: { t: number; id: string }[] = [{ t: 4, id: 'warden' }, { t
 
 export const hpScale = (min: number) => 1 + 0.3 * min + 0.085 * min * min;
 export const dmgScale = (min: number) => 1 + 0.11 * min;
-export const crowdTarget = (min: number) => Math.min(330, 16 + 27 * min + 0.6 * min * min);
+export const crowdTarget = (min: number) => Math.min(330, 26 + 27 * min + 0.6 * min * min);
 export const itemLevel = (min: number) => 1 + min * 2.1;

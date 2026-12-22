@@ -19,7 +19,7 @@ export class Enemy {
   mark = 0; markT = 0; rupture = 0; ruptureX = 0; dotAcc = 0; dotT = 0;
   elite: EliteMod | null = null; boss = false;
   dissolve = 0; tint: [number, number, number] = [0, 0, 0];
-  next = -1; id = 0; hitId = 0; deathElem: Elem = 'phys';
+  next: Enemy | null = null; id = 0; hitId = 0; deathElem: Elem = 'phys';
   bossMove = ''; bossStep = 0; angry = false; tele: { x: number; z: number; yaw: number } | null = null;
 
   get alive() { return this.st !== 'dead'; }
@@ -41,7 +41,7 @@ export class Horde {
   corpses = 0;
   bosses: Enemy[] = [];
   private pool: Enemy[] = [];
-  private grid = new Int32Array(GN * GN);
+  private grid: (Enemy | null)[] = new Array(GN * GN).fill(null);
   private uid = 1;
   private found: Enemy[] = [];
 
@@ -85,8 +85,8 @@ export class Horde {
     out.length = 0;
     const m = r + 1.6, x0 = this.cell(x - m), x1 = this.cell(x + m), z0 = this.cell(z - m), z1 = this.cell(z + m);
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
-      for (let k = this.grid[j * GN + i]; k >= 0; k = this.list[k].next) {
-        const e = this.list[k], d = r + e.r;
+      for (let e = this.grid[j * GN + i]; e; e = e.next) {
+        const d = r + e.r;
         if (e.alive && (e.x - x) ** 2 + (e.z - z) ** 2 < d * d) out.push(e);
       }
     }
@@ -104,13 +104,12 @@ export class Horde {
   random(x: number, z: number, r: number): Enemy | null { const n = this.near(x, z, r, []); return n.length ? n[Math.floor(R() * n.length)] : null; }
 
   rebuild() {
-    this.grid.fill(-1);
-    for (let i = 0; i < this.list.length; i++) {
-      const e = this.list[i];
+    this.grid.fill(null);
+    for (const e of this.list) {
       if (!e.alive) continue;
       const c = this.cell(e.z) * GN + this.cell(e.x);
       e.next = this.grid[c];
-      this.grid[c] = i;
+      this.grid[c] = e;
     }
   }
 
@@ -131,14 +130,13 @@ export class Horde {
     // Soft circle separation through the grid; each pair is visited once.
     const L = this.list;
     this.rebuild();
-    for (let i = 0; i < L.length; i++) {
-      const a = L[i];
+    for (const a of L) {
       if (!a.alive) continue;
       const cx = this.cell(a.x), cz = this.cell(a.z);
       for (let j = Math.max(0, cz - 1); j <= Math.min(GN - 1, cz + 1); j++) for (let k = Math.max(0, cx - 1); k <= Math.min(GN - 1, cx + 1); k++) {
-        for (let n = this.grid[j * GN + k]; n >= 0; n = L[n].next) {
-          if (n <= i) continue;
-          const b = L[n], dx = b.x - a.x, dz = b.z - a.z, m = (a.r + b.r) * 0.92, d2 = dx * dx + dz * dz;
+        for (let b = this.grid[j * GN + k]; b; b = b.next) {
+          if (b.id <= a.id) continue;
+          const dx = b.x - a.x, dz = b.z - a.z, m = (a.r + b.r) * 0.92, d2 = dx * dx + dz * dz;
           if (d2 >= m * m || d2 < 1e-6) continue;
           const d = Math.sqrt(d2), p = ((m - d) / d) * 0.42, w = b.def.mass / (a.def.mass + b.def.mass);
           a.x -= dx * p * w; a.z -= dz * p * w; b.x += dx * p * (1 - w); b.z += dz * p * (1 - w);
@@ -274,5 +272,5 @@ export class Horde {
     for (const c of seen) c.end();
   }
 
-  clear() { this.list.length = 0; this.bosses.length = 0; this.alive = 0; this.grid.fill(-1); }
+  clear() { this.list.length = 0; this.bosses.length = 0; this.alive = 0; this.grid.fill(null); }
 }

@@ -156,7 +156,7 @@ interface Shape { kind: Kind; mesh: THREE.Mesh; u: Record<string, THREE.IUniform
 
 const VERT: Record<Kind, string> = {
   arc: `vec3 p = position; float a = (uv.x - .5) * 2. * uA.x; float r = mix(uA.y, uA.z, uv.y); p = vec3(sin(a) * r, 0., cos(a) * r); p.y += sin(a * .5 * uA.w) * r * .22 * uA.w;`,
-  ring: `float r = mix(uA.x, uA.y, 1. - pow(1. - uT, 2.4)); float w = uA.z * (1. - uT * .55); float q = r + (uv.y - .5) * 2. * w; float a = uv.x * 6.28318; vec3 p = vec3(sin(a) * q, sin(uv.y * 3.14) * w * uA.w * (1. - uT), cos(a) * q);`,
+  ring: `float r = mix(uA.x, uA.y, 1. - pow(1. - uT, 2.4)); float wd = uA.z * (1. - uT * .55); float q = r + (uv.y - .5) * 2. * wd; float a = uv.x * 6.28318; vec3 p = vec3(sin(a) * q, sin(uv.y * 3.14) * wd * uA.w * (1. - uT), cos(a) * q);`,
   burst: `vec3 p = position * mix(uA.x, uA.y, 1. - pow(1. - uT, 3.));`,
   zone: `vec3 p = vec3(position.x, 0., position.z) * uA.x;`,
   tele: `vec3 p = vec3(position.x, 0., position.z); if (uA.w > .5) p = vec3((uv.x - .5) * uA.y * 2., 0., uv.y * uA.x); else p *= uA.x;`,
@@ -168,8 +168,8 @@ const FRAG: Record<Kind, string> = {
     float n = texture2D(uNoise, vec2(sw * 1.6 - uT * .9, vU.y * .55 + uSeed)).r;
     float body = step(sw, head) * (1. - tail); float er = smoothstep(tail * .95, tail * .95 + .25, n + .18 * vU.y);
     float edge = smoothstep(.0, .35, vU.y) * smoothstep(1., .86, vU.y); float core = smoothstep(.72, .93, vU.y) * smoothstep(1., .95, vU.y);
-    float k = body * er * edge * smoothstep(0., .08, sw) * smoothstep(1., .9, sw); a = k * (.42 + .6 * vU.y); col = uC * (.75 + n * .8) + vec3(1.8) * core * k; a += core * k * .8;`,
-  ring: `float n = texture2D(uNoise, vec2(vU.x * 6., uT * .5 + uSeed)).r; float e = 1. - abs(vU.y - .5) * 2.; a = pow(e, 1.4) * (1. - uT) * smoothstep(uT * .9, uT * .9 + .4, n + .25); col = uC * (1. + e * e * 1.2);`,
+    float k = body * er * edge * smoothstep(0., .08, sw) * smoothstep(1., .9, sw); a = k * (.42 + .6 * vU.y); a *= .5; col = uC * (.55 + n * .7) + vec3(.9) * core * k; a += core * k * .35;`,
+  ring: `float n = texture2D(uNoise, vec2(vU.x * 6., uT * .5 + uSeed)).r; float e = 1. - abs(vU.y - .5) * 2.; a = pow(e, 1.6) * (1. - uT) * .6 * smoothstep(uT * .9, uT * .9 + .4, n + .25); col = uC * (.7 + e * e * .9);`,
   burst: `float f = pow(1. - abs(dot(normalize(vN), normalize(vV))), 1.7); float n = texture2D(uNoise, vU * vec2(3., 2.) + uSeed + uT * .25).r; a = (f * .9 + .12) * smoothstep(uT, uT + .3, n + .12) * (1. - uT * uT); col = uC * (.8 + n);`,
   zone: `vec2 q = (vU - .5) * 2.; float r = length(q); float an = atan(q.x, q.y); float n = texture2D(uNoise, vec2(an / 6.28318 * 3., r * .7 - uTime * .16) + uSeed).r; float n2 = texture2D(uNoise, q * .45 + vec2(uTime * .05, -uTime * .07)).r;
     float rim = smoothstep(.86, .97, r) * smoothstep(1., .985, r); a = (rim * .8 + smoothstep(1., .5, r) * n * n2 * uA.y + smoothstep(.62, .98, r) * smoothstep(1., .97, r) * .25 * n) * uIn; col = uC;`,

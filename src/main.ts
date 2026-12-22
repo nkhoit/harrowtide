@@ -1,0 +1,206 @@
+import '@fontsource/cinzel/latin-600.css';
+import '@fontsource/cinzel/latin-700.css';
+import '@fontsource/alegreya-sans/latin-500.css';
+import '@fontsource/alegreya-sans/latin-700.css';
+import './ui/style.css';
+import * as THREE from 'three';
+import { STARTER } from './data/items';
+import { classSkills } from './data/skills';
+import { Assets } from './engine/assets';
+import { Audio } from './engine/audio';
+import type { Crowd } from './engine/crowd';
+import { COL, Fx, T } from './engine/fx';
+import { Input } from './engine/input';
+import { View, type Quality } from './engine/view';
+import { CLASS_INFO, Game, makeCrowds } from './game/game';
+import { Hero } from './game/hero';
+import { GameMap } from './game/map';
+import { CLASS_IDS, type ClassId } from './game/types';
+import { Hud, big, clock, el, esc, icon } from './ui/hud';
+
+const BASE = import.meta.env.BASE_URL, ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement;
+interface Settings { master: number; music: number; quality: Quality; shake: number; fps: boolean }
+const settings: Settings = { master: 0.8, music: 0.7, quality: 'high', shake: 1, fps: false, ...JSON.parse(localStorage.getItem('harrowtide') ?? '{}') };
+const save = () => localStorage.setItem('harrowtide', JSON.stringify(settings));
+
+const view = new View(canvas), assets = new Assets(), audio = new Audio(), input = new Input(canvas), hud = new Hud(ui);
+hud.show(false);
+let fx: Fx, crowds: Record<string, Crowd>, game: Game | null = null, stage: Stage | null = null, paused = false, mode: 'title' | 'select' | 'run' = 'title', lastClass: ClassId = 'warrior';
+
+function apply() { view.setQuality(settings.quality); view.shakeScale = settings.shake; audio.volume(settings.master, settings.music); if (fx) fx.density = { low: 0.45, medium: 0.75, high: 1 }[settings.quality]; }
+
+/** Class select: the five heroes around a fire on the flats. */
+class Stage {
+  group = new THREE.Group();
+  heroes: { h: Hero; cls: ClassId; x: number; z: number; t: number }[] = [];
+  map: GameMap;
+  over: ClassId = lastClass;
+  private t = 0;
+  constructor() {
+    this.map = new GameMap(assets, 7);
+    view.scene.add(this.map.group, this.group);
+    fx.clear();
+    CLASS_IDS.forEach((cls, i) => {
+      const k = i - 2, h = new Hero(assets, cls), x = k * 1.75, z = -Math.abs(k) * 0.35 + 0.4;
+      h.equip(STARTER[cls], 'magic'); h.yaw = -k * 0.13; h.root.position.set(x, 0, z);
+      this.group.add(h.root); this.heroes.push({ h, cls, x, z, t: Math.random() * 3 });
+    });
+  }
+  update(dt: number) {
+    this.t += dt;
+    const show: Record<ClassId, string> = { warrior: 'heavy_a', wizard: 'cast_b', monk: 'kick', hunter: 'shoot', thief: 'slash_a' };
+    for (const o of this.heroes) {
+      const on = o.cls === this.over;
+      o.t -= dt;
+      if (on && o.t < 0) { o.h.play(show[o.cls], 0.95); o.t = 3.2; }
+      if (!on) o.t = Math.min(o.t, 0.25);
+      const zz = o.z + (on ? 1.0 : 0); o.h.root.position.z += (zz - o.h.root.position.z) * Math.min(1, dt * 6);
+      o.h.update(dt, 0, 0, -(o.x / 1.75) * 0.13);
+      if (on) fx.sprite(o.h.root.position.x, 0.1, o.h.root.position.z, 3, T.SOFT, [1.6, 0.8, 0.2], 0.35);
+    }
+    for (const x of [-5.6, 5.6]) {
+      fx.sprite(x, 0.9, 1.2, 2.6, T.SOFT, [1.1, 0.36, 0.08], 0.3);
+      if (Math.random() < dt * 40) fx.burst(x, 0.3, 1.2, { n: 1, tile: [T.FLAME0, T.FLAME1, T.FLAME3], col: [1.5, 0.5, 0.1], a: 0.7, up: [1.4, 3.4], size: [0.6, 1.2], life: [0.4, 0.8], grow: 0.3, spread: 0.35 });
+    }
+    if (Math.random() < dt * 12) fx.burst((Math.random() - 0.5) * 12, 0.2, -1 + Math.random() * 3, { n: 1, tile: T.SOFT, col: COL.fire, up: [0.6, 1.8], speed: [0.1, 0.6], size: [0.03, 0.08], life: [1.5, 3], drag: 0.1 });
+    if (Math.random() < dt * 5) fx.burst((Math.random() - 0.5) * 16, 0.3, -5 - Math.random() * 6, { n: 1, tile: [T.SMOKE0, T.SMOKE1], col: [0.05, 0.08, 0.09], a: 0.6, speed: [0.2, 0.7], size: [3, 5], life: [3, 5], grow: 1.5, add: false });
+    fx.update(dt);
+    const cam = view.camera;
+    view.update(dt, 0, 1);
+    const wide = Math.max(1, 1.6 / cam.aspect);
+    cam.position.set(Math.sin(this.t * 0.22) * 0.35, 2.15, 10.6 * wide); cam.lookAt(0, 1.05, 0); cam.updateMatrixWorld();
+    view.lantern.position.set(0, 3.4, 4.4); view.lantern.intensity = 95 + Math.sin(this.t * 11) * 4;
+  }
+  screen(o: { x: number }, y: number) { const v = new THREE.Vector3(o.x, y, 0.8).project(view.camera); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight }; }
+  dispose() { for (const o of this.heroes) o.h.dispose(); this.map.dispose(); this.group.removeFromParent(); fx.clear(); }
+}
+
+// ------------------------------------------------------------------ screens
+const title = el('div', { id: 'title', className: 'screen' }, `<img src="${BASE}ui/ui_logo.webp" alt="Harrowtide"><div class="bar"><i></i></div>`);
+ui.append(title);
+let selectUi: HTMLElement | null = null;
+
+function openSelect() {
+  game?.dispose(); game = null; hud.show(false); hideEnd();
+  stage = new Stage(); mode = 'select'; paused = false; view.low = view.hurt = 0; audio.intensity(0, true);
+  const s = (selectUi = el('div', { id: 'select', className: 'screen' }, '<h1>Who walks the flats tonight?</h1><div class="names"></div><div class="panel info"></div>'));
+  const info = s.querySelector('.info')!, names = s.querySelector('.names')!, tags: Record<string, HTMLElement> = {};
+  const choose = (c: ClassId) => {
+    if (stage!.over !== c) audio.play('hover', 0.4);
+    stage!.over = c;
+    const I = CLASS_INFO[c];
+    for (const k in tags) tags[k].classList.toggle('on', k === c);
+    info.innerHTML = `<div><h2>${I.name}</h2><p>${I.blurb}</p><div class="trait">${I.trait}</div><div class="kit">${classSkills(c).map((k) => `<img src="${icon('sk_' + k.id)}" title="${esc(k.name)}: ${esc(k.desc)}" alt="${esc(k.name)}">`).join('')}</div></div><button class="btn">Begin</button>`;
+    info.querySelector('button')!.addEventListener('click', (e) => { e.stopPropagation(); startRun(c); });
+  };
+  for (const c of CLASS_IDS) names.append((tags[c] = el('div', { className: 'who' }, CLASS_INFO[c].name)));
+  const pick = (e: MouseEvent) => { let b: ClassId | null = null, bd = innerWidth * 0.07; for (const o of stage!.heroes) { const q = stage!.screen(o, 1); const d = Math.abs(q.x - e.clientX); if (d < bd && Math.abs(q.y - e.clientY) < innerHeight * 0.3) { bd = d; b = o.cls; } } return b; };
+  s.addEventListener('mousemove', (e) => { const b = pick(e); s.style.cursor = b ? 'pointer' : ''; if (b && !(e.target as HTMLElement).closest('.info') && b !== stage!.over) choose(b); });
+  s.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.info')) return; const b = pick(e); if (b) startRun(b); });
+  ui.append(s);
+  (s as HTMLElement & { place?: () => void }).place = () => { for (const o of stage!.heroes) { const q = stage!.screen(o, -0.12); tags[o.cls].style.left = q.x + 'px'; tags[o.cls].style.top = q.y + 'px'; } };
+  choose(lastClass);
+}
+
+function startRun(cls: ClassId, seed?: number) {
+  lastClass = cls;
+  stage?.dispose(); stage = null; selectUi?.remove(); selectUi = null; hideEnd();
+  game?.dispose();
+  game = new Game(view, assets, audio, { fx, crowds }, cls, hud, seed);
+  game.p.input = input; input.release();
+  hud.bind(game); hud.ended = openEnd; hud.onChoose = () => input.release();
+  mode = 'run'; paused = false; view.low = 0; view.hurt = 0; audio.duck(false); audio.intensity(0, true); audio.play('surge', 0.5);
+  hud.banner('Survive the night', 'Twelve minutes until the Harrow King rises');
+  Object.assign(window, { game });
+}
+
+const pauseUi = el('div', { id: 'pause', className: 'screen hidden' });
+ui.append(pauseUi);
+function setPause(on: boolean) {
+  if (mode !== 'run' || !game || game.phase === 'over') return;
+  paused = on; pauseUi.classList.toggle('hidden', !on); input.release(); audio.duck(on);
+  if (!on) return;
+  const s = game.s, line = (n: string, v: number, u = '%') => (v ? `<span>${n} <b>${v > 0 ? '+' : ''}${Math.round(v)}${u}</b></span>` : '');
+  pauseUi.innerHTML = `<div class="panel"><h1>Paused</h1>${hud.build()}
+    <div class="keys">${line('Damage', s.dmg)}${line('More damage', s.more)}${line('Attack speed', s.aspd)}${line('Cooldown recovery', s.cdr)}${line('Critical chance', s.crit)}${line('Critical damage', s.critMult)}${line('Area', s.aoe)}${line('Projectiles', s.proj, '')}${line('Movement', s.move)}${line('Armour', s.armour, '')}</div>
+    <div class="opts">
+      <label>Volume</label><input type="range" min="0" max="1" step=".05" data-s="master"><label>Music</label><input type="range" min="0" max="1" step=".05" data-s="music"><label>Screen shake</label><input type="range" min="0" max="1.5" step=".1" data-s="shake">
+      <label>Graphics</label><select data-s="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div>
+    <div class="keys"><span><b>WASD</b> move</span><span><b>Mouse</b> aim</span><span><b>Left click</b> weapon attack</span><span><b>Right, middle, Q E R T F</b> skills</span><span><b>Space</b> dodge</span><span><b>G</b> swap weapon</span></div>
+    <div class="acts"><button class="btn" data-a="resume">Resume</button><button class="btn" data-a="again">Restart</button><button class="btn" data-a="class">Change class</button></div></div>`;
+  pauseUi.querySelectorAll<HTMLInputElement>('[data-s]').forEach((i) => { const k = i.dataset.s as 'master'; i.value = String(settings[k]); i.addEventListener('input', () => { (settings as unknown as Record<string, unknown>)[k] = i.type === 'range' ? +i.value : i.value; save(); apply(); }); });
+  pauseUi.querySelector('[data-a=resume]')!.addEventListener('click', () => setPause(false));
+  pauseUi.querySelector('[data-a=again]')!.addEventListener('click', () => { pauseUi.classList.add('hidden'); startRun(lastClass); });
+  pauseUi.querySelector('[data-a=class]')!.addEventListener('click', () => { pauseUi.classList.add('hidden'); audio.duck(false); openSelect(); });
+}
+
+let endUi: HTMLElement | null = null;
+function hideEnd() { endUi?.remove(); endUi = null; }
+function openEnd(won: boolean) {
+  const g = game!, key = 'harrowtide_best', best = JSON.parse(localStorage.getItem(key) ?? '{}'), prev = best[g.cls]?.time ?? 0;
+  if (won ? !best[g.cls]?.won || g.time < prev : !best[g.cls]?.won && g.time > prev) { best[g.cls] = { time: g.time, won }; localStorage.setItem(key, JSON.stringify(best)); }
+  hud.show(false); audio.intensity(0, true); audio.play(won ? 'victory' : 'defeat', 0.9);
+  endUi = el('div', { id: 'end', className: `screen ${won ? 'won' : 'lost'}` }, `<div class="panel"><h1>${won ? 'The tide goes out' : 'The tide takes you'}</h1>
+    <div class="say">${won ? `The Harrow King is dead. The ${CLASS_INFO[g.cls].name} walks home at dawn.` : `The ${CLASS_INFO[g.cls].name} held for ${clock(g.time)}.`}</div>
+    <div class="stats"><div><b>${clock(g.time)}</b><span>survived</span></div><div><b>${g.level}</b><span>level</span></div><div><b>${g.kills.toLocaleString()}</b><span>slain</span></div><div><b>${big(g.dealt)}</b><span>damage dealt</span></div><div><b>${big(g.topHit)}</b><span>biggest hit</span></div><div><b class="${g.weapon.rarity}" style="font-size:18px">${esc(g.weapon.name)}</b><span>in hand</span></div></div>
+    ${hud.build()}<div class="acts"><button class="btn" data-a="again">Again<small>[Enter]</small></button><button class="btn" data-a="class">Change class</button></div></div>`);
+  ui.append(endUi);
+  endUi.querySelector('[data-a=again]')!.addEventListener('click', () => startRun(g.cls));
+  endUi.querySelector('[data-a=class]')!.addEventListener('click', openSelect);
+}
+
+input.onKey = (code) => {
+  audio.unlock();
+  if (code === 'Backquote') { settings.fps = !settings.fps; save(); }
+  if (mode === 'title' && ready && (code === 'Enter' || code === 'Space')) enter();
+  else if (mode === 'select' && stage) { const i = CLASS_IDS.indexOf(stage.over); if (code === 'Enter') startRun(stage.over); else if (code === 'ArrowLeft' || code === 'ArrowRight') { lastClass = CLASS_IDS[(i + (code === 'ArrowLeft' ? 4 : 1)) % 5]; stage.dispose(); selectUi?.remove(); openSelect(); } }
+  else if (mode === 'run' && game) {
+    if (endUi) { if (code === 'Enter') startRun(game.cls); return; }
+    if (code === 'Escape') setPause(!paused);
+    else if (!paused && !hud.key(code) && code === 'KeyG' && game.field.near && game.phase === 'play') game.field.take(game.field.near);
+  }
+};
+addEventListener('pointerdown', () => audio.unlock());
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'run' && game?.phase === 'play' && !paused) setPause(true); });
+
+// ------------------------------------------------------------------ boot
+let ready = false, last = performance.now(), fps = 60;
+function enter() { if (!ready) return; audio.unlock(); title.style.opacity = '0'; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 600); openSelect(); }
+
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (dt > 0) fps += (1 / dt - fps) * 0.05;
+  if (mode === 'select' && stage) { stage.update(dt); (selectUi as HTMLElement & { place?: () => void })?.place?.(); view.render(); }
+  else if (mode === 'run' && game) {
+    if (!paused && game.phase !== 'choose') game.update(dt);
+    view.render();
+    if (!endUi) hud.update(view.camera, settings.fps ? fps : null);
+  }
+}
+
+async function boot() {
+  const bar = title.querySelector('i')!;
+  await Promise.all([document.fonts.load('700 78px Cinzel', '0123456789'), assets.load((f) => (bar.style.width = f * 92 + '%')), audio.load().catch((e) => console.warn('audio unavailable', e))]);
+  crowds = makeCrowds(assets);
+  for (const k in crowds) view.scene.add(crowds[k].mesh);
+  fx = new Fx(view, assets.tex.vfx, assets.tex.decals);
+  apply();
+  // Compile every shader now, behind the title, instead of hitching on the first kill.
+  const warm = new Game(view, assets, audio, { fx, crowds }, 'warrior', { offers() {}, toast() {}, banner() {}, relic() {}, loot() {}, ended() {}, hotbar() {} }, 1);
+  warm.p.input = input;
+  for (const k of ['shambler', 'skeleton', 'ghoul', 'cultist', 'brute', 'bloater', 'knight', 'wraith', 'hound', 'crawler', 'warden', 'brine', 'king']) warm.horde.spawn(k, (Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+  fx.explosion(0, 0, 2, COL.fire); fx.slash(0, 1, 0, 0, 1, 3, COL.fire, 1); fx.zone(0, 0, 2, 1, COL.fire); fx.telegraph(0, 0, 2, 1); fx.beam(1, COL.violet); fx.pillar(0, 0, 3, 1, COL.gold, 1); fx.bolt(0, 1, 0, 3, 1, 3); fx.gib(0, 1, 0, 0, 1, 6, 'flesh'); fx.gib(0, 1, 0, 0, 1, 6, 'plate'); fx.number(0, 1, 0, 88, true, [1, 1, 1]);
+  warm.update(0.016); view.render();
+  warm.dispose();
+  bar.style.width = '100%';
+  ready = true;
+  title.querySelector('.bar')!.remove();
+  const b = el('button', { className: 'btn' }, 'Enter');
+  b.addEventListener('click', enter);
+  title.append(b);
+}
+boot().catch((e) => { console.error(e); title.append(el('div', { style: 'font-size:18px;color:#e06252;background:#000c;padding:12px 20px' }, `Could not start: ${esc(String(e?.message ?? e))}`)); });
+requestAnimationFrame(frame);
+Object.assign(window, { harrow: { view, get game() { return game; }, start: startRun, settings, stream: () => audio.stream() } });

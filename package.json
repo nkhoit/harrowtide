@@ -1,15 +1,17 @@
 {
-  "name": "nkhoit-redesigned-funicular",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "harrowtide",
+  "version": "0.1.0",
+  "description": "A horde-survival action RPG for the browser",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "play": "node tools/playtest.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
+    "@fontsource/alegreya-sans": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
@@ -18,5 +20,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
-  }
+  },
+  "private": true,
+  "type": "module"
 }
