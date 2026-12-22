@@ -25,6 +25,7 @@ html, body { height: 100%; overflow: hidden; background: #050607; color: var(--b
 #title .bar { width: min(420px, 60vw); height: 6px; background: #0009; border: 1px solid #5d4a30; }
 #title .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6b1512, var(--gold)); transition: width .2s; }
 #title .btn { font-size: 24px; padding: 15px 56px; }
+#title .build { position: absolute; right: 16px; bottom: 12px; color: var(--bone); font: 12px monospace; text-shadow: 0 1px 3px #000; }
 
 #select { justify-content: space-between; padding: 4.5vh 0 3.5vh; background: linear-gradient(#000a, #0000 22%, #0000 58%, #000c); }
 #select h1 { font: 600 34px var(--title); letter-spacing: .1em; text-shadow: 0 2px 12px #000; }

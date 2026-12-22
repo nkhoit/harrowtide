@@ -18,6 +18,12 @@ npm test           # logic tests
 
 `dist/` can be hosted from any static host and any subfolder. It must be served over HTTP; opening `index.html` from disk will not work.
 
+## Deployment
+
+Pushes to `main` run the [deployment workflow](.github/workflows/deploy.yml) on Node 24. It runs the logic tests, builds and starts a run in headless Chrome, then uploads only `dist/` to Azure Static Web Apps. The title screen shows the short commit; `/build.txt` serves the full revision. Refresh to load the latest version.
+
+The workflow uses the `HARROWTIDE_URL` repository variable and the `AZURE_STATIC_WEB_APPS_API_TOKEN` Actions secret for this app. To retry, run the workflow on `main`. To roll back a change, revert it on `main` and let the same checks deploy the revert.
+
 ## Controls
 
 | Input | Action |
