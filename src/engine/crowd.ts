@@ -91,7 +91,7 @@ export class Crowd {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .62, .85) * (.35 + lum * 1.6), vState.y);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
-          totalEmissiveRadiance += vTint.rgb * (.16 + rim * 1.7) + vec3(.1, .16, .19) * rim * .32 + vec3(.2, .5, .8) * rim * vState.y;
+          totalEmissiveRadiance += vTint.rgb * (.16 + rim * 1.7) + (diffuseColor.rgb * 1.3 + .015) * vec3(.7, .95, 1.1) * rim * .8 + vec3(.2, .5, .8) * rim * vState.y;
           if (vTint.a > 0.) totalEmissiveRadiance += vTint.rgb * 6. * smoothstep(vTint.a + .12, vTint.a, dn);
           totalEmissiveRadiance += vec3(1., .9, .8) * vState.x * (.55 + lum * 1.4);`);
     };

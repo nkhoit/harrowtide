@@ -82,7 +82,7 @@ function starfall(c: Cast, x: number, z: number, k: number, delay: number) {
     g.fx.shape('tele', x, 0.05, z, T0, [1.6, 0.5, 0.1], [r, 0, 0, 0]);
     g.arms.fire({ x: x - 5, y: 15, z: z - 6, dir: Math.atan2(5, 6), speed: Math.hypot(5, 6) / T0, r: 0.9 * k, life: T0, spec: spec(c, 0), look: 'fire', col: COL.fire, pierce: Infinity, onTick: (s) => { s.y = 15 * (1 - s.t / T0) + 0.4; s.hits.set(-1, 0); }, opts: { ghost: true } });
     g.arms.after(T0, () => {
-      g.fx.explosion(x, z, r, COL.fire); g.fx.rocks(x, z, r, 16 * k); g.fx.dust(x, z, r, 10 * k); g.fx.decal(D.CRACK, x, z, r * 2.2, COL.fire, 0.8, 3.5, true); g.fx.decal(D.CRACK, x, z, r * 2.2, [0.01, 0.01, 0.01], 0.9, 14);
+      g.fx.explosion(x, z, r, COL.fire); g.fx.rocks(x, z, r, 16 * k); g.fx.dust(x, z, r, 10 * k); g.fx.decal(D.CRACK, x, z, r * 2.2, COL.fire, 0.6, 3.5, true); g.fx.decal(D.CRACK, x, z, r * 2.2, [0.01, 0.01, 0.01], 0.9, 14);
       g.fx.pillar(x, z, 7 * k, r * 0.55, [2.4, 0.8, 0.15], 0.4, 1.3);
       g.view.shake(0.6 * k); g.view.impact(0.6 * k); g.stop(0.08 * k); g.sfx('meteor', 0.9 * k, 0.9 + R() * 0.15, x);
       g.blast(x, z, r, spec(c, p.m * k * k, {}, { ignite: 100 }), { knock: 12, lift: 5, weight: 0.8 });
@@ -116,7 +116,7 @@ export const FIRE: Record<string, Fn> = {
       const a = c.aim + (g.has('oath') ? (k / 8) * TAU : (k - (n - 1) / 2) * 0.48);
       for (let d = 1.2, i = 0; d < p.r; d += step, i++) g.arms.after(i * 0.035, () => {
         const x = c.x + Math.sin(a) * d + (R() - 0.5) * 0.5, z = c.z + Math.cos(a) * d + (R() - 0.5) * 0.5;
-        g.fx.decal(D.CRACK, x, z, 2.5 + R(), [2.2, 0.6, 0.12], 0.75, 1.4, true); g.fx.decal(D.CRACK, x, z, 2.7, [0.01, 0.01, 0.01], 0.85, 9);
+        g.fx.decal(D.CRACK, x, z, 2.5 + R(), [2.2, 0.6, 0.12], 0.6, 1.4, true); g.fx.decal(D.CRACK, x, z, 2.7, [0.01, 0.01, 0.01], 0.85, 9);
         g.fx.rocks(x, z, 1.1, 5); g.fx.dust(x, z, 1, 3);
         for (const e of g.horde.near(x, z, 1.25 * (1 + g.s.aoe / 100), [])) if (!hit.has(e.id)) { hit.add(e.id); g.strike(e, s, { dx: e.x - c.x, dz: e.z - c.z, knock: 6, lift: 3.5, stun: p.d, weight: 0.5 }); }
         if (p.x) g.arms.after(0.7, () => { g.fx.explosion(x, z, 1.6, COL.fire, false); g.blast(x, z, 1.7, { ...s, mult: p.m * 0.45, elem: 'fire' }, { knock: 4 }); });
@@ -172,7 +172,7 @@ export const FIRE: Record<string, Fn> = {
     const m = g.assets.prop('pr_banner'); m.position.set(o.x, 0, o.z); m.rotation.y = c.aim; g.view.scene.add(m);
     g.fx.dust(o.x, o.z, 1.5, 8); g.fx.ring(o.x, o.z, 0.3, p.r, [2, 0.3, 0.15], 0.5, 0.7); g.fx.decal(D.RUNE, o.x, o.z, p.r * 1.7, [1.3, 0.16, 0.08], 0.4, p.d, true); g.view.shake(0.3); g.sfx('slam', 0.7, 1);
     g.blast(o.x, o.z, 2.5, spec(c, p.m + 1), { knock: 8 });
-    g.arms.zone({ x: o.x, z: o.z, r: p.r, t: p.d, every: 0.5, tag: 'standard', slow: 0.3, shape: g.fx.zone(o.x, o.z, p.r, p.d, [1.2, 0.14, 0.07], 0.9), end: () => m.removeFromParent(),
+    g.arms.zone({ x: o.x, z: o.z, r: p.r, t: p.d, every: 0.5, tag: 'standard', slow: 0.3, shape: g.fx.zone(o.x, o.z, p.r, p.d, [1.2, 0.14, 0.07], 0.4), end: () => m.removeFromParent(),
       tick: (z) => {
         if (Math.hypot(g.p.x - z.x, g.p.z - z.z) < z.r) { g.heal(g.p.max * 0.012); g.buff('standard', 0.7, { more: p.x }); }
         if (p.n > 1) { const e = g.horde.random(z.x, z.z, z.r); if (e) { g.fx.bolt(z.x, 2.7, z.z, e.x, 0.8, e.z, [3, 0.4, 0.2], 0.14, 0.2); g.strike(e, spec(c, p.m), { dx: e.x - z.x, dz: e.z - z.z, knock: 4 }); } }
@@ -316,7 +316,7 @@ export const FIRE: Record<string, Fn> = {
       g.blast(x, z, p.r, spec(c, p.m * k), { knock: 5, stun: p.x ? 0.45 : 0, weight: 0.3 });
     };
     for (const b of g.bells) b.zone.t = 0;
-    const zone = g.arms.zone({ x, z, r: p.r, t: p.d, every: lv >= 7 ? 0.5 : 1, tag: 'bell', shape: g.fx.zone(x, z, p.r, p.d, [1.1, 0.6, 0.14], 0.7), tick: () => toll(1), end: () => { m.removeFromParent(); g.bells = g.bells.filter((b) => b.zone !== zone); g.fx.dust(x, z, 1.4, 8); } });
+    const zone = g.arms.zone({ x, z, r: p.r, t: p.d, every: lv >= 7 ? 0.5 : 1, tag: 'bell', shape: g.fx.zone(x, z, p.r, p.d, [1.1, 0.6, 0.14], 0.25), tick: () => toll(1), end: () => { m.removeFromParent(); g.bells = g.bells.filter((b) => b.zone !== zone); g.fx.dust(x, z, 1.4, 8); } });
     g.bells.push({ zone, toll });
     const t0 = g.time; zone.look = () => { const q = Math.min(1, (g.time - t0) / 0.16); m.position.y = 6 * (1 - q * q); if (q >= 1 && m.userData.down !== true) { m.userData.down = true; g.fx.dust(x, z, 2, 12); g.fx.rocks(x, z, 1.5, 8); g.fx.decal(D.CRACK, x, z, 4, [0.01, 0.01, 0.01], 0.9, 10); g.view.shake(0.45); g.stop(0.05); g.sfx('slam', 0.8, 0.9, x); toll(1.6); } };
   },
@@ -388,7 +388,7 @@ export const FIRE: Record<string, Fn> = {
     const { g, p, lv } = c, n = p.n + g.s.proj;
     g.sfx('bow', 0.8, 0.85); g.sfx('ice', 0.4, 1.3);
     fan(n, Math.min(1.2, n * 0.2), (a) => { let acc = 0; volleyShot(c, c.aim + a, spec(c, p.m, {}, { chill: 80 }), Infinity, { speed: 24, r: 0.7, life: 0.7, look: 'ice', col: COL.cold, opts: { knock: 4, freeze: lv >= 4 && R() * 100 < p.x ? 1.1 : 0, weight: 0.3 },
-      onTick: (s: { x: number; z: number }, dt: number) => { acc += dt; if (acc > 0.075) { acc = 0; const { x, z } = s; g.fx.decal(D.FROST, x, z, 3 * p.r, COL.cold, 0.35, p.d, true); g.arms.zone({ x, z, r: 1.3 * p.r, t: p.d, every: 0.5, slow: 0.45, tick: (q) => g.blast(q.x, q.z, q.r, spec(c, p.m * (lv >= 3 ? 0.14 : 0.08), {}, { chill: 40 }), { quiet: true, knock: 0 }) }); } } }); });
+      onTick: (s: { x: number; z: number }, dt: number) => { acc += dt; if (acc > 0.075) { acc = 0; const { x, z } = s; g.fx.decal(D.FROST, x, z, 3 * p.r, COL.cold, 0.16, p.d, true); g.arms.zone({ x, z, r: 1.3 * p.r, t: p.d, every: 0.5, slow: 0.45, tick: (q) => g.blast(q.x, q.z, q.r, spec(c, p.m * (lv >= 3 ? 0.14 : 0.08), {}, { chill: 40 }), { quiet: true, knock: 0 }) }); } } }); });
   },
   pack(c) {
     const { g, p, lv } = c, want = p.n + (g.has('packrib') ? 2 : 0), wolves = g.arms.allies.filter((a) => a.kind === 'wolf');

@@ -10,6 +10,20 @@ const HEROES = ['hero_warrior', 'hero_wizard', 'hero_monk', 'hero_hunter', 'hero
 const WEAPON_MODELS = ['sword', 'axe', 'hammer', 'staff', 'wand', 'sceptre', 'claw', 'quarterstaff', 'spear', 'bow', 'crossbow', 'dagger'].map((w) => 'wp_' + w);
 const PROPS = ['tree_a', 'tree_b', 'gibbet', 'banner', 'grave_a', 'grave_b', 'urn', 'statue', 'pillar', 'arch', 'wall', 'crypt', 'chest', 'shrine', 'brazier', 'bell', 'boat', 'ribs', 'rock_a', 'spikes', 'ballista'].map((p) => 'pr_' + p);
 
+/** Camera-space position of the player, so props in front of them can be cut away. */
+export const reveal = { value: new THREE.Vector4(0, 0, -20, 1) };
+function cutaway(m: THREE.Material) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uReveal = reveal;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uReveal;').replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 rv = -vViewPosition; float ahead = rv.z - uReveal.z;
+      if (ahead > .8 && uReveal.w > 0.) {
+        vec2 rd = rv.xy / -rv.z * -uReveal.z - uReveal.xy; float keep = smoothstep(1.3, 2.7, length(rd * vec2(1., .85)));
+        if (keep < fract(dot(floor(gl_FragCoord.xy), vec2(.7548777, .5698403)))) discard;
+      }`);
+  };
+}
+
 export class Assets {
   models: Record<string, GLTF> = {};
   tex: Record<string, THREE.Texture> = {};
@@ -40,6 +54,7 @@ export class Assets {
     for (const id of [...PROPS, ...WEAPON_MODELS]) {
       const m = this.propMesh(id).material as THREE.MeshStandardMaterial;
       m.roughness = 0.8;
+      if (/^pr_(tree|wall|arch|crypt|gibbet|pillar|statue|boat|ribs|rock|bell|grave_b)/.test(id)) cutaway(m);
       if (m.map) m.map.anisotropy = 4;
     }
   }

@@ -45,7 +45,7 @@ export class Hero {
         if (tint !== undefined) Object.assign(mat, { transparent: true, opacity: 0.55, emissive: new THREE.Color(tint), emissiveIntensity: 0.9, map: null, color: new THREE.Color(0x111111), depthWrite: false });
         mat.onBeforeCompile = (s) => {
           s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-            totalEmissiveRadiance += vec3(.2, .19, .17) * pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 4.);`);
+            totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + .012) * vec3(.75, .9, 1.) * pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.5);`);
         };
         m.material = mat;
         this.mats.push(mat);

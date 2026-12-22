@@ -6,7 +6,7 @@ import './ui/style.css';
 import * as THREE from 'three';
 import { STARTER } from './data/items';
 import { classSkills } from './data/skills';
-import { Assets } from './engine/assets';
+import { Assets, reveal } from './engine/assets';
 import { Audio } from './engine/audio';
 import type { Crowd } from './engine/crowd';
 import { COL, Fx, T } from './engine/fx';
@@ -68,7 +68,7 @@ class Stage {
     const cam = view.camera;
     view.update(dt, 0, 1);
     const wide = Math.max(1, 1.6 / cam.aspect);
-    cam.position.set(Math.sin(this.t * 0.22) * 0.35, 2.15, 10.6 * wide); cam.lookAt(0, 1.05, 0); cam.updateMatrixWorld();
+    cam.position.set(Math.sin(this.t * 0.22) * 0.35, 2.15, 10.6 * wide); cam.lookAt(0, 1.05, 0); cam.updateMatrixWorld(); reveal.value.w = 0;
     view.lantern.position.set(0, 3.4, 4.4); view.lantern.intensity = 95 + Math.sin(this.t * 11) * 4;
   }
   screen(o: { x: number }, y: number) { const v = new THREE.Vector3(o.x, y, 0.8).project(view.camera); return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight }; }
@@ -141,7 +141,7 @@ function openEnd(won: boolean) {
   if (won ? !best[g.cls]?.won || g.time < prev : !best[g.cls]?.won && g.time > prev) { best[g.cls] = { time: g.time, won }; localStorage.setItem(key, JSON.stringify(best)); }
   hud.show(false); audio.intensity(0, true); audio.play(won ? 'victory' : 'defeat', 0.9);
   endUi = el('div', { id: 'end', className: `screen ${won ? 'won' : 'lost'}` }, `<div class="panel"><h1>${won ? 'The tide goes out' : 'The tide takes you'}</h1>
-    <div class="say">${won ? `The Harrow King is dead. The ${CLASS_INFO[g.cls].name} walks home at dawn.` : `The ${CLASS_INFO[g.cls].name} held for ${clock(g.time)}.`}</div>
+    <div class="say">${won ? `The Harrow King is dead. The ${CLASS_INFO[g.cls].name} walks home at dawn.` : `The ${CLASS_INFO[g.cls].name} held for ${clock(g.time)}, and fell to ${/^(The|Mother|a) /.test(g.killer) ? g.killer : (/^[AEIOU]/.test(g.killer) ? 'an ' : 'a ') + g.killer}.`}</div>
     <div class="stats"><div><b>${clock(g.time)}</b><span>survived</span></div><div><b>${g.level}</b><span>level</span></div><div><b>${g.kills.toLocaleString()}</b><span>slain</span></div><div><b>${big(g.dealt)}</b><span>damage dealt</span></div><div><b>${big(g.topHit)}</b><span>biggest hit</span></div><div><b class="${g.weapon.rarity}" style="font-size:18px">${esc(g.weapon.name)}</b><span>in hand</span></div></div>
     ${hud.build()}<div class="acts"><button class="btn" data-a="again">Again<small>[Enter]</small></button><button class="btn" data-a="class">Change class</button></div></div>`);
   ui.append(endUi);

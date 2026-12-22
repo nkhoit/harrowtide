@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reveal } from './assets';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
@@ -19,7 +20,7 @@ const GRADE = {
       vec2 d = vUv - .5; float r2 = dot(d, d);
       float ca = (.0012 + uPunch * .012) * (r2 * 4.);
       vec3 c = vec3(texture2D(tDiffuse, vUv - d * ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + d * ca).b);
-      c = aces(c * 1.12);
+      float pk = max(c.r, max(c.g, c.b)) * 1.12 + 1e-4; c = mix(aces(c * 1.12), c * 1.12 / pk * aces(vec3(pk)).r, .62);
       float l = dot(c, vec3(.299, .587, .114));
       c = mix(vec3(l), c, 1.02);
       c = mix(c, c * vec3(.86, 1.02, 1.08), (1. - smoothstep(0., .42, l)) * .75);
@@ -84,7 +85,7 @@ export class View {
     m.shadow.normalBias = 0.04;
     m.shadow.intensity = 0.92;
     this.scene.add(m, m.target);
-    this.lantern = new THREE.PointLight(0xffa455, 60, 18, 1.6);
+    this.lantern = new THREE.PointLight(0xffb676, 46, 19, 1.5);
     this.scene.add(this.lantern);
     for (let i = 0; i < FLASHES; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 12, 1.8);
@@ -95,7 +96,7 @@ export class View {
     const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.62, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.36, 0.5, 1.0);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GRADE as never);
     this.composer.addPass(this.grade);
@@ -172,10 +173,11 @@ export class View {
     if (Math.abs(cam.zoom - zoomIn) > 1e-4) { cam.zoom = zoomIn; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld(); // lookAt leaves the inverse stale, which would skew aiming and labels
 
+    reveal.value.set(x, 1, z, 1).applyMatrix4(cam.matrixWorldInverse);
     this.moon.target.position.set(this.focus.x, 0, this.focus.z);
     this.moon.position.set(this.focus.x - 14, 30, this.focus.z - 17);
-    this.lantern.position.set(x + 0.5, 4.3, z + 1.6);
-    this.lantern.intensity = 60 * (0.94 + 0.06 * Math.sin(this.t * 9) * Math.sin(this.t * 5.3));
+    this.lantern.position.set(x + 0.8, 5.6, z + 2.6);
+    this.lantern.intensity = 52 * (0.94 + 0.06 * Math.sin(this.t * 9) * Math.sin(this.t * 5.3));
     for (const f of this.flashes) {
       f.t = Math.max(0, f.t - realDt);
       f.l.intensity = f.i * (f.t / f.d) ** 2;

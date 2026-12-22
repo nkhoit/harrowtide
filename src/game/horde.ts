@@ -40,7 +40,6 @@ export class Horde {
   alive = 0;
   corpses = 0;
   bosses: Enemy[] = [];
-  private pool: Enemy[] = [];
   private grid: (Enemy | null)[] = new Array(GN * GN).fill(null);
   private uid = 1;
   private found: Enemy[] = [];
@@ -52,11 +51,11 @@ export class Horde {
   spawn(kind: string, x: number, z: number, opts: { elite?: boolean; hpMul?: number } = {}): Enemy | null {
     const def = ENEMIES[kind], g = this.g;
     if (def.brain !== 'boss' && this.count(def.id) >= def.cap) return null;
-    const e = this.pool.pop() ?? new Enemy();
-    const min = g.time / 60;
-    Object.assign(e, new Enemy(), { def, crowd: g.crowds[def.model], x, z, id: this.uid++ });
+    // Not pooled: skills keep references to enemies for a moment after they die.
+    const e = new Enemy(), min = g.time / 60;
+    Object.assign(e, { def, crowd: g.crowds[def.model], x, z, id: this.uid++ });
     e.scale = def.scale * (0.92 + R() * 0.16);
-    e.max = def.hp * (def.brain === 'boss' ? 1 + g.bossBonus : hpScale(min)) * (opts.hpMul ?? 1);
+    e.max = def.hp * (def.brain === 'boss' ? 1 : hpScale(min)) * (opts.hpMul ?? 1);
     e.dmg = def.dmg * (def.brain === 'boss' ? 1 : dmgScale(min));
     e.speed = def.speed * (0.9 + R() * 0.2) * (1 + min * 0.012);
     e.armour = def.armour * (1 + min * 0.25);
@@ -119,10 +118,11 @@ export class Horde {
     let corpses = 0;
     for (let i = L.length - 1; i >= 0; i--) {
       const e = L[i];
-      if (e.st === 'dead') { corpses++; if (this.corpse(e, dt, corpses)) { L[i] = L[L.length - 1]; L.pop(); this.pool.push(e); } continue; }
+      if (e.st === 'dead') { corpses++; if (this.corpse(e, dt, corpses)) { L[i] = L[L.length - 1]; L.pop(); } continue; }
       this.think(e, dt);
     }
     this.corpses = corpses;
+    if (this.bosses.length) this.bosses = this.bosses.filter((b) => b.alive);
     if (g.p.hp > 0) this.separate();
   }
 
@@ -220,7 +220,7 @@ export class Horde {
       g.fx.telegraph(e.tele.x, e.tele.z, 2.7 * e.scale, lead);
     }
     if (e.def.brain === 'burst') { e.crate *= 0.8; g.fx.telegraph(e.x, e.z, 3 * e.scale, lead / 0.8); g.sfx('fuse', 0.5, 1, e.x); }
-    if (e.def.brain === 'caster') g.fx.burst(e.x, 2, e.z, { n: 8, tile: 16, col: [0.3, 1.8, 1.5], spread: 1, inward: true, size: [0.2, 0.4], life: [0.4, 0.6] });
+    if (e.def.brain === 'caster') g.fx.burst(e.x, 2, e.z, { n: 8, tile: 16, col: [3, 0.25, 0.75], spread: 1, inward: true, size: [0.2, 0.4], life: [0.4, 0.6] });
     void t;
   }
 
@@ -238,13 +238,14 @@ export class Horde {
       case 'burst': g.kill(e, 0, 0, 1, 'poison', true); return;
       case 'caster': {
         const n = e.elite ? 5 : 1, a = Math.atan2(p.x + p.vx * 0.25 - e.x, p.z + p.vz * 0.25 - e.z);
-        for (let i = 0; i < n; i++) g.arms.foe(e.x, 1.3, e.z, a + (i - (n - 1) / 2) * 0.24, 7.5, e.dmg, [0.3, 1.9, 1.5]);
+        for (let i = 0; i < n; i++) g.arms.foe(e.x, 1.3, e.z, a + (i - (n - 1) / 2) * 0.24, 7, e.dmg, [3, 0.25, 0.75]);
         g.sfx('foebolt', 0.45, 1, e.x);
         return;
       }
       default: {
         const a = Math.abs(wrap(Math.atan2(p.x - e.x, p.z - e.z) - e.yaw)), decoy = g.targetFor(e) !== p;
-        if (!decoy && dist < e.def.reach * (e.elite ? 1.35 : 1.12) + p.r && a < 1.15) g.hurtPlayer(e.dmg, e.x, e.z, e.def.mass > 2 ? 0.7 : 0.35, e);
+        const r = e.def.brain === 'lunge' ? 1.35 * e.scale : e.def.reach * (e.elite ? 1.35 : 1.12);
+        if (!decoy && dist < r + p.r && a < 1.15) g.hurtPlayer(e.dmg, e.x, e.z, e.def.mass > 2 ? 0.7 : 0.35, e);
       }
     }
   }
@@ -259,8 +260,8 @@ export class Horde {
       let [r, gr, b] = e.tint, flick = 1;
       if (e.elite || e.boss) flick = 0.8 + 0.2 * Math.sin(tm * 5 + e.id);
       if (e.alive) {
-        if (e.igniteT > 0) { const k = 0.8 + 0.4 * Math.sin(tm * 21 + e.id); r += 0.85 * k; gr += 0.26 * k; }
-        if (e.poisonT > 0) { gr += 0.45; r += 0.12; }
+        if (e.igniteT > 0) { const k = 0.8 + 0.4 * Math.sin(tm * 21 + e.id); r += 0.6 * k; gr += 0.17 * k; }
+        if (e.poisonT > 0) { gr += 0.17; r += 0.05; }
         if (e.shockT > 0 && R() < 0.25) { r += 0.5; gr += 0.5; b += 1.3; }
         if (e.markT > 0) { r += 0.5; gr += 0.27; }
         if (e.rupture > 0) { r += 0.55; gr += 0.33; }

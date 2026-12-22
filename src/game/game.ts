@@ -35,10 +35,10 @@ export interface GameUi {
 
 export const CLASS_INFO: Record<ClassId, { name: string; blurb: string; trait: string; base: Mods; start: string; hp: number; speed: number }> = {
   warrior: { name: 'Warrior', blurb: 'Breaks the line, then the ground under it. Slow, heavy, hard to kill.', trait: '+25% life, +25 armour', base: { life: 25, armour: 25 }, start: 'reave', hp: 130, speed: 5.9 },
-  wizard: { name: 'Wizard', blurb: 'Fire, frost and lightning, thrown from a safe distance that never stays safe.', trait: '+20% area, +10% cooldown recovery', base: { aoe: 20, cdr: 10 }, start: 'pyre', hp: 95, speed: 5.9 },
-  monk: { name: 'Monk', blurb: 'Never still. Dashes in, strikes twenty times, is gone.', trait: '+12% attack speed, +8% movement', base: { aspd: 12, move: 8 }, start: 'fists', hp: 110, speed: 6.1 },
-  hunter: { name: 'Hunter', blurb: 'Arrows, traps and wolves. Everything dies walking toward her.', trait: 'Projectiles pierce one more, +25% critical damage', base: { pierce: 1, critMult: 25 }, start: 'volley', hp: 100, speed: 6.1 },
-  thief: { name: 'Thief', blurb: 'Knives, venom and shadows. Fragile, until nothing is left to hit her.', trait: '+8% critical chance, +10% movement', base: { crit: 8, move: 10 }, start: 'knives', hp: 95, speed: 6.2 },
+  wizard: { name: 'Wizard', blurb: 'Fire, frost and lightning, thrown from a safe distance that never stays safe.', trait: '+20% area, +10% cooldown recovery, +60% pickup radius', base: { aoe: 20, cdr: 10, pickup: 60 }, start: 'pyre', hp: 105, speed: 5.9 },
+  monk: { name: 'Monk', blurb: 'Never still. Dashes in, strikes twenty times, is gone.', trait: '+12% attack speed, +8% movement, +15 armour', base: { aspd: 12, move: 8, armour: 15 }, start: 'fists', hp: 125, speed: 6.1 },
+  hunter: { name: 'Hunter', blurb: 'Arrows, traps and wolves. Everything dies walking toward her.', trait: 'Projectiles pierce one more, +25% critical damage, +60% pickup radius', base: { pierce: 1, critMult: 25, pickup: 60 }, start: 'volley', hp: 108, speed: 6.1 },
+  thief: { name: 'Thief', blurb: 'Knives, venom and shadows. Fragile, until nothing is left to hit her.', trait: '+8% critical chance, +10% movement, 1 life per kill', base: { crit: 8, move: 10, onKill: 1 }, start: 'knives', hp: 115, speed: 6.2 },
 };
 const R = Math.random;
 const NUM: Record<Elem, RGB> = { phys: [1, 0.94, 0.84], fire: [1.0, 0.5, 0.16], cold: [0.5, 0.82, 1.0], lightning: [0.78, 0.72, 1.0], poison: [0.55, 0.95, 0.3] };
@@ -47,6 +47,7 @@ export class Game {
   time = 0; kills = 0; level = 1; xp = 0; xpNext = xpForLevel(1); pending = 0; dealt = 0; topHit = 0;
   phase: 'play' | 'choose' | 'dying' | 'over' = 'play';
   won = false;
+  killer = ''; hurtBy: Record<string, number> = {};
   s: Stats = { ...ZERO };
   bar = new Hotbar();
   weapon: Weapon;
@@ -60,7 +61,7 @@ export class Game {
   map: GameMap; horde: Horde; arms: Arsenal; field: Field; director: Director; bossAI: BossAI; p: Player;
   // Scratch state owned by individual skills.
   channelT = 0; beat = 0; bells: { zone: Zone; toll: (k: number) => void }[] = [];
-  markJump = false; markCrit = false; venomBurst = false; wallBonus = 0; bossBonus = 0; ballistaYaw = Math.PI;
+  markJump = false; markCrit = false; venomBurst = false; wallBonus = 0; ballistaYaw = Math.PI;
   private stopT = 0; private stopBudget = 0.11; private slowT = 0; private slowK = 1;
   private nail = 0; private drum = 0; private drumT = 0; private beamSet: { n: number; w: number; until: number; shapes: FxShape[] } = { n: 0, w: 1, until: 0, shapes: [] };
   private hitBatch = 0;
@@ -179,7 +180,7 @@ export class Game {
       if (e.freeze > 0 || h.elem === 'cold') this.fx.burst(e.x, y, e.z, { n: 3 + weight * 5, tile: [T.SHARD, T.CHIP], col: [0.7, 1.5, 2.3], dir: Math.atan2(dx, dz), cone: 0.8, speed: [3, 9], up: [1, 4], size: [0.12, 0.3], life: [0.25, 0.5], grav: 14 });
       if (e.def.mat === 'plate' || e.def.mat === 'bone') this.fx.sparks(e.x, y, e.z, Math.atan2(dx, dz), 3 + weight * 9, e.def.mat === 'plate' ? COL.gold : COL.bone);
       if (e.def.mat === 'flesh' && !e.def.ghost) this.fx.blood(e.x, y, e.z, Math.atan2(dx, dz), 0.15 + weight * 0.9 + (res.crit ? 0.5 : 0));
-      this.fx.hit(e.x - dx * e.r * 0.6, y, e.z - dz * e.r * 0.6, 0.8 + weight * 1.2 + (res.crit ? 0.9 : 0), COL[h.elem]);
+      this.fx.hit(e.x - dx * e.r * 0.6, y, e.z - dz * e.r * 0.6, 0.8 + weight * 1.2 + (res.crit ? 0.9 : 0), COL[h.elem], 1 / (1 + this.hitBatch * 0.45));
       this.sfx(e.def.mat === 'plate' ? 'clang' : e.def.mat === 'bone' ? 'bone' : 'flesh', 0.34 + weight * 0.45, 1.15 - weight * 0.3 + R() * 0.2, e.x);
       if (res.crit) { this.sfx('crit', 0.4, 0.95 + R() * 0.15, e.x); this.view.shake(0.04 + weight * 0.12, dx * 0.4, dz * 0.4); }
       if (this.hitBatch++ < 6) { this.stop(0.006 + weight * 0.034 + (res.crit ? 0.012 : 0)); this.view.shake(weight * 0.045, dx * 0.5, dz * 0.5); }
@@ -317,6 +318,8 @@ export class Game {
 
     // What it sets off. Delays let chain reactions ripple instead of happening in one frame.
     if (e.def.brain === 'burst') this.bloat(e, burst);
+    if (e.elite?.id === 'brood') for (let i = 0; i < 9; i++) this.arms.after(0.1 + i * 0.03, () => this.horde.spawn('crawler', x + Math.sin(i * 0.7) * 1.3, z + Math.cos(i * 0.7) * 1.3));
+    if (e.elite?.id === 'molten') { const dmg = e.dmg; this.fx.telegraph(x, z, 3.6, 0.9); this.arms.after(0.9, () => { this.fx.explosion(x, z, 3.6, COL.fire); this.sfx('boom', 0.8, 0.9, x); this.view.shake(0.35); if (Math.hypot(this.p.x - x, this.p.z - z) < 3.6 + this.p.r) this.hurtPlayer(dmg * 1.4, x, z, 1, null); }); }
     if (e.rupture > 0) this.arms.after(0.07 + R() * 0.06, () => ruptureBurst(this, e));
     if (this.relics.candle && R() < 0.09 * this.relics.candle) this.arms.after(0.1, () => { this.fx.explosion(x, z, 2.6, COL.poison); this.sfx('boom_s', 0.5, 0.9, x); const a = this.weapon.damage * 2 * (1 + this.s.dmg / 100) + e.max * 0.12; for (const q of this.horde.near(x, z, 2.7, [])) this.raw(q, a * (q.boss ? 0.5 : 1), 'fire', q.x - x, q.z - z, 6); });
     if (frozen && this.has('frostjaw')) this.arms.after(0.06, () => { this.fx.frostburst(x, z, 2.8); for (const q of this.horde.near(x, z, 2.9, [])) { this.raw(q, e.max * 0.25 + this.weapon.damage, 'cold', q.x - x, q.z - z, 5); this.afflict(q, 'chill', 1); } });
@@ -340,7 +343,8 @@ export class Game {
     if (p.hitGap > 0 && weight < 0.6) return;
     let d = dmg * (0.9 + R() * 0.2) * (1 - this.s.armour / (this.s.armour + 90));
     if (p.act?.id === 'ironstorm' && castParams(this, 'ironstorm').p.d) d *= 0.7;
-    p.hp -= d; p.hitGap = 0.14; p.hero.flash = 1;
+    const by = src ? (src.elite ? src.elite.name + ' ' : '') + src.def.name : this.horde.bosses[0]?.def.name ?? 'a Tidecaller'; this.killer = by; this.hurtBy[src?.def.id ?? 'shot'] = (this.hurtBy[src?.def.id ?? 'shot'] ?? 0) + d;
+    p.hp -= d; p.hitGap = 0.2; p.hero.flash = 1;
     const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz) || 1, f = Math.min(1, d / (p.max * 0.22));
     p.kx += (dx / l) * weight * 7; p.kz += (dz / l) * weight * 7;
     this.view.hurt = Math.min(1, this.view.hurt + 0.3 + f * 0.6); this.view.shake(0.14 + f * 0.4, (dx / l) * 0.8, (dz / l) * 0.8);

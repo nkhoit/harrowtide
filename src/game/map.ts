@@ -17,19 +17,19 @@ export const LANDMARKS: Landmark[] = [
 ];
 
 const GROUND_FRAG_PARS = /* glsl */ `
-  uniform sampler2D uMud, uGrass, uStone, uMudH, uGrassH, uStoneH, uMask; varying vec3 vW; float gWet, gH; vec3 gN;
+  uniform sampler2D uMud, uGrass, uStone, uMudH, uGrassH, uStoneH, uMask; varying vec3 vW; float gWet, gHt; vec3 gN;
   vec2 rot(vec2 p){ return vec2(p.x * .8 - p.y * .6, p.x * .6 + p.y * .8); }
-  vec4 lay(sampler2D c, sampler2D h, vec2 p, float n){ vec2 a = p, b = rot(p * .61) + .37; vec4 A = vec4(texture2D(c, a).rgb, texture2D(h, a).r), B = vec4(texture2D(c, b).rgb, texture2D(h, b).r); return mix(A, B, n); }`;
+  vec4 lay(sampler2D c, sampler2D h, vec2 p, float n, out vec2 s){ vec2 a = p, b = rot(p * .61) + .37; vec3 ha = texture2D(h, a).rgb, hb = texture2D(h, b).rgb; vec2 sb = hb.xy - .5; s = mix(ha.xy - .5, vec2(sb.x * .8 + sb.y * .6, -sb.x * .6 + sb.y * .8), n); return mix(vec4(texture2D(c, a).rgb, ha.b), vec4(texture2D(c, b).rgb, hb.b), n); }`;
 const GROUND_FRAG = /* glsl */ `
   vec2 wp = vW.xz; vec4 mk = texture2D(uMask, wp / ${(HALF * 2).toFixed(1)} + .5);
-  float n = smoothstep(.35, .65, texture2D(uMudH, wp * .021).r);
-  vec4 mud = lay(uMud, uMudH, wp * .19, n), gr = lay(uGrass, uGrassH, wp * .21, n), st = lay(uStone, uStoneH, wp * .155, 0.);
+  float n = smoothstep(.35, .65, texture2D(uMudH, wp * .021).b);
+  vec2 s0, s1, s2; vec4 mud = lay(uMud, uMudH, wp * .19, n, s0), gr = lay(uGrass, uGrassH, wp * .21, n, s1), st = lay(uStone, uStoneH, wp * .155, 0., s2);
   float wg = clamp(mk.g * 1.4 + (gr.a - mud.a) * .9 - .2, 0., 1.), ws = clamp(mk.r * 1.6 + (st.a - .5) * .9 - .3, 0., 1.);
   vec4 g = mix(mix(mud, gr, wg), st, ws);
-  gH = g.a; gWet = clamp(mk.b * 1.5 - g.a * .9 + .05, 0., 1.);
-  float broad = texture2D(uGrassH, wp * .008).r;
+  float gH = g.a; gWet = clamp(mk.b * 1.5 - g.a * .9 + .05, 0., 1.);
+  float broad = texture2D(uGrassH, wp * .008).b;
   diffuseColor.rgb = pow(g.rgb, vec3(2.2)) * mix(.75, 1.5, broad) * 1.25 * mix(1., .38, gWet);
-  gN = vec3(-dFdx(gH), -dFdy(gH), 0.);`;
+  vec2 sl = mix(mix(s0, s1, wg), s2, ws) * (1. - gWet * .85); gN = normalize(vec3(sl.x * 1.5, 1., sl.y * 1.5)); gHt = gH;`;
 
 /** Ground, water, landmarks and scatter for one run, plus the colliders gameplay uses. */
 export class GameMap {
@@ -120,11 +120,9 @@ export class GameMap {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${GROUND_FRAG_PARS}`)
         .replace('#include <map_fragment>', GROUND_FRAG)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.98, .7, gH * gH), .16, gWet);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(1., .8, gHt * gHt), .34, gWet);')
         .replace('#include <normal_fragment_maps>', `
-          vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
-          float amp = .075 * (1. - gWet * .92); vec3 sg = sign(det) * (dFdx(gH) * amp * r1 + dFdy(gH) * amp * r2);
-          normal = normalize(abs(det) * normal - sg);`);
+          normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);`);
     };
     for (const g of [inner, ring]) { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.group.add(m); }
 
@@ -133,7 +131,7 @@ export class GameMap {
       vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */ `uniform float uTime; uniform sampler2D uN; varying vec3 vW; void main(){
         float d = length(vW.xz) - ${MAP_R.toFixed(1)}; float a = atan(vW.z, vW.x);
-        float n = texture2D(uN, vW.xz * .05 + vec2(uTime * .012, uTime * .008)).r + texture2D(uN, vW.xz * .037 - vec2(uTime * .01, -uTime * .013)).r;
+        float n = texture2D(uN, vW.xz * .05 + vec2(uTime * .012, uTime * .008)).b + texture2D(uN, vW.xz * .037 - vec2(uTime * .01, -uTime * .013)).b;
         float swell = sin(uTime * .6 + a * 5.) * .7 + n * 1.6 - 1.4; float shore = d - 1.5 + swell; if (shore < 0.) discard;
         float foam = smoothstep(1.3, 0., shore) * smoothstep(.75, 1.25, n + .25) + smoothstep(.25, 0., shore) * .5;
         vec3 v = normalize(cameraPosition - vW); float gl = pow(max(0., n - .92) * 2.3, 3.) * 1.4;

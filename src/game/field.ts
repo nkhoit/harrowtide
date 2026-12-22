@@ -74,7 +74,7 @@ export class Field {
     if (R() < 0.016 + (g.p.hp < g.p.max * 0.35 ? 0.03 : 0)) this.gem(e.x, e.z, 0.14, 'life');
     if (R() < 0.0011 * luck) this.gem(e.x, e.z, 0, 'tide');
     // Paced by time rather than by kills, so a stronger build does not bury itself in junk.
-    if (g.time > this.nextDrop) { this.nextDrop = g.time + (13 + R() * 14) / luck; this.weapon(e.x, e.z, rollRarity(R, min, g.s.luck / 100)); }
+    if (g.time > this.nextDrop) { this.nextDrop = g.time + (19 + R() * 16) / luck; const r = rollRarity(R, min, g.s.luck / 100); if (r !== 'common' || min < 3.5) this.weapon(e.x, e.z, r); }
   }
 
   weapon(x: number, z: number, rarity: Rarity) {
@@ -92,12 +92,13 @@ export class Field {
       m.material = mat; m.rotation.set(Math.PI / 2 - 0.12, 0, (i ? -1 : 1) * (n > 1 ? 0.5 : 0)); m.position.y = 0.16; m.scale.setScalar(1.25); mesh.add(m);
     }
     mesh.position.set(o.x, 0, o.z); mesh.rotation.y = R() * 6.28; this.group.add(mesh);
-    const c = LOOT_COL[w.rarity], tall = { common: 0, magic: 3.2, rare: 6.5, legendary: 14 }[w.rarity];
-    const beam = tall ? g.fx.pillar(o.x, o.z, tall, w.rarity === 'legendary' ? 0.42 : 0.2, c, 9999, w.rarity === 'legendary' ? 1.6 : 1) : undefined;
+    const c = LOOT_COL[w.rarity], tall = { common: 0, magic: 3.2, rare: 5, legendary: 14 }[w.rarity];
+    const beam = tall ? g.fx.pillar(o.x, o.z, tall, w.rarity === 'legendary' ? 0.42 : 0.2, c, 9999, w.rarity === 'legendary' ? 1.5 : 0.5) : undefined;
     this.drops.push({ x: o.x, z: o.z, w, t: 0, mesh, beam, seen: false, hop: 0.35 });
     // Old plain drops make room for new ones.
     const plain = this.drops.filter((d) => d.w.rarity === 'common' || d.w.rarity === 'magic');
-    if (plain.length > 7) this.remove(plain[0]);
+    if (plain.length > 4) this.remove(plain[0]);
+    if (this.drops.length > 9) this.remove(this.drops.find((q) => q.w.rarity !== 'legendary') ?? this.drops[0]);
   }
   private remove(d: Drop) { d.mesh.removeFromParent(); if (d.beam) { d.beam.d = d.beam.t + 0.25; } this.drops.splice(this.drops.indexOf(d), 1); if (this.near === d) this.near = null; }
   relicAt(x: number, z: number, min: 'magic' | 'rare' | 'legendary' = 'magic') {
@@ -133,8 +134,8 @@ export class Field {
         continue;
       }
       if (Math.abs(q.x - vf.x) > 19 || Math.abs(q.z - vf.z) > 17) continue;
-      if (q.kind === 'xp') { const big = q.v >= 6 ? 1.6 : q.v >= 3 ? 1.25 : 1, c: RGB = q.v >= 6 ? [2.2, 1.2, 2.8] : q.v >= 3 ? [0.6, 1.4, 2.9] : COL.soul; fx.sprite(q.x, q.y, q.z, 0.62 * big, T.SOFT, c, 0.55); fx.sprite(q.x, q.y, q.z, 0.4 * big, T.SHARD, c, 1, 0.5 + Math.sin(g.time * 2 + q.z) * 0.4); }
-      else if (q.kind === 'life') { fx.sprite(q.x, q.y + 0.1, q.z, 1.3, T.SOFT, [2.6, 0.2, 0.15], 0.85); fx.sprite(q.x, q.y + 0.1, q.z, 0.5, T.FLAME2, [3, 0.9, 0.8], 1, g.time * 2); }
+      if (q.kind === 'xp') { const big = q.v >= 6 ? 1.6 : q.v >= 3 ? 1.25 : 1, c: RGB = q.v >= 6 ? [2.2, 1.2, 2.8] : q.v >= 3 ? [0.6, 1.4, 2.9] : COL.soul; fx.sprite(q.x, q.y, q.z, 0.5 * big, T.SOFT, c, 0.2); fx.sprite(q.x, q.y, q.z, 0.42 * big, T.SHARD, c, 0.75, 0.5 + Math.sin(g.time * 2 + q.z) * 0.4); }
+      else if (q.kind === 'life') { fx.sprite(q.x, q.y + 0.1, q.z, 1.1, T.SOFT, [2.0, 0.12, 0.1], 0.5); fx.sprite(q.x, q.y + 0.1, q.z, 0.5, T.FLAME2, [3, 0.9, 0.8], 1, g.time * 2); }
       else { fx.sprite(q.x, q.y + 0.3, q.z, 2.2, T.SOFT, COL.soul, 0.8); fx.sprite(q.x, q.y + 0.3, q.z, 1.1, T.RING, COL.soul, 1, g.time); fx.sprite(q.x, q.y + 0.3, q.z, 0.8, T.STAR, COL.soul, 1, -g.time * 2); }
     }
 

@@ -4,7 +4,7 @@ import type { Enemy } from './horde';
 
 const R = Math.random, TAU = Math.PI * 2;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-const BRINE: RGB = [0.35, 1.9, 1.6], EMBER: RGB = [3, 0.9, 0.2];
+const BRINE: RGB = [2.6, 0.3, 1.5], EMBER: RGB = [3, 0.9, 0.2];
 
 /** Boss behaviour: walk, telegraph, strike, recover. Below half life each boss speeds up and adds moves. */
 export class BossAI {

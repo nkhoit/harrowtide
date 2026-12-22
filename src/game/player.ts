@@ -47,7 +47,7 @@ export class Player {
     if (this.veil > 0) { this.veil -= dt; this.hero.ghost = 1; if (this.veil <= 0) this.hero.ghost = 0; } else { this.ghost.x = this.x; this.ghost.z = this.z; }
     if (this.dodges < 2 && (this.dodgeT -= dt) <= 0) { this.dodges++; this.dodgeT = 2; }
     for (const id in this.cool) { const c = this.cool[id]; if (c.n > 0 && (c.t -= dt) <= 0) { c.n--; c.t = c.n ? cooldownOf(castParams(g, id).p.cd, g.s) : 0; } }
-    if (this.hp > 0 && g.phase === 'play') { this.hp = Math.min(this.max, this.hp + (0.6 + g.s.regen + this.max * 0.0025) * dt); this.control(dt, I); }
+    if (this.hp > 0 && g.phase === 'play') { this.hp = Math.min(this.max, this.hp + (1.2 + g.s.regen + this.max * 0.004) * dt); this.control(dt, I); }
     else { this.vx = this.vz = 0; }
 
     if (this.travel) this.moveTravel(dt);

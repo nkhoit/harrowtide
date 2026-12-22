@@ -67,4 +67,4 @@ export function rollOffers(rng: Rng, cls: ClassId, bar: Hotbar, opts: { count?: 
 
 export const offerText = (o: Offer) => (o.kind === 'boon' ? o.boon.text : o.kind === 'new' ? SKILL[o.id].desc : SKILL[o.id].up[o.level - 2].t);
 
-export const xpForLevel = (level: number) => Math.round(3 + level * 3.6 + 0.6 * level ** 1.97);
+export const xpForLevel = (level: number) => Math.round(3 + level * 3 + 0.86 * level ** 2);

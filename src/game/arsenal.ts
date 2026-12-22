@@ -201,7 +201,7 @@ export class Arsenal {
     for (let i = this.foes.length - 1; i >= 0; i--) {
       const f = this.foes[i];
       f.x += f.vx * dt; f.z += f.vz * dt; f.t -= dt;
-      g.fx.sprite(f.x, f.y, f.z, 1.3 * f.s, T.SOFT, f.col, 0.75); g.fx.sprite(f.x, f.y, f.z, 0.75 * f.s, T.FLAME2, [2.6, 2.6, 2.6], 0.85, g.time * 7 + i);
+      g.fx.sprite(f.x, f.y, f.z, 1.25 * f.s, T.SOFT, f.col, 0.6); g.fx.sprite(f.x, f.y, f.z, 0.85 * f.s, T.FLAME2, f.col, 1, g.time * 7 + i); g.fx.sprite(f.x, f.y, f.z, 0.34 * f.s, T.SOFT, [3, 2.6, 2.6], 1);
       if (Math.random() < dt * 26) g.fx.burst(f.x, f.y, f.z, { n: 1, tile: T.SOFT, col: f.col, a: 0.6, size: [0.2, 0.4], life: [0.2, 0.4], grow: 0.2 });
       const hit = Math.hypot(f.x - p.x, f.z - p.z) < p.r + 0.28 * f.s;
       if (hit) g.hurtPlayer(f.dmg, f.x - f.vx, f.z - f.vz, 0.4, null);

@@ -5,9 +5,9 @@ import { pickWeighted } from './types';
 
 const R = Math.random;
 const SURGES = [
-  { t: 1.9, kind: 'crawler', n: 34, text: 'Something scuttles up the beach' },
-  { t: 3.2, kind: 'skeleton', n: 36, text: 'The graves give up their dead' },
-  { t: 5.0, kind: 'hound', n: 30, text: 'The hounds have your scent' },
+  { t: 1.9, kind: 'crawler', n: 26, text: 'Something scuttles up the beach' },
+  { t: 3.2, kind: 'skeleton', n: 30, text: 'The graves give up their dead' },
+  { t: 5.0, kind: 'hound', n: 22, text: 'The hounds have your scent' },
   { t: 6.1, kind: 'shambler', n: 70, text: 'A wall of drowned' },
   { t: 7.1, kind: 'ghoul', n: 44, text: 'Ghouls, by the dozen' },
   { t: 9.0, kind: 'wraith', n: 30, text: 'The fog has hands' },
@@ -38,7 +38,7 @@ export class Director {
 
   update(dt: number) {
     const g = this.g, min = g.time / 60, boss = g.horde.bosses.some((b) => b.alive);
-    const want = crowdTarget(min) * (boss ? 0.55 : 1), rate = (3 + min * 1.6) * (g.horde.alive < want * 0.5 ? 3 : 1);
+    const want = crowdTarget(min) * (boss ? 0.55 : 1), rate = (3.5 + min * 2.2) * (g.horde.alive < want * 0.5 ? 3 : 1);
     this.acc = Math.min(12, this.acc + dt * rate);
     while (this.acc >= 1) {
       this.acc--;

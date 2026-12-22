@@ -44,15 +44,18 @@ for n in ("tx_mud", "tx_grass", "tx_stone"):
     a = tileable(Image.open(ART / f"textures/{n}.webp"))
     h = a @ np.float32((0.3, 0.59, 0.11))
     h = (h - h.min()) / (np.ptp(h) + 1e-6) * 255
-    # Height travels separately: WebP alpha would be fine, but premultiplied uploads darken the colour.
     Image.fromarray(a.astype(np.uint8)).save(PUB / f"tex/{n}.webp", quality=82, method=6)
-    Image.fromarray(h.astype(np.uint8)).resize((512, 512), Image.LANCZOS).save(PUB / f"tex/{n}_h.webp", quality=80, method=6)
+    # Second map: surface slope in R and G, height in B.
+    s = np.asarray(Image.fromarray(h.astype(np.uint8)).resize((512, 512), Image.LANCZOS)).astype(np.float32)
+    s = s * 0.45 + 0.55 * np.asarray(Image.fromarray(np.tile(s, (3, 3)).astype(np.uint8)).filter(ImageFilter.GaussianBlur(2)))[512:1024, 512:1024]
+    gx, gy = np.roll(s, 1, 1) - np.roll(s, -1, 1), np.roll(s, 1, 0) - np.roll(s, -1, 0)
+    Image.fromarray(np.stack([np.clip(128 + gx * 1.6, 0, 255), np.clip(128 + gy * 1.6, 0, 255), s], 2).astype(np.uint8)).save(PUB / f"tex/{n}_h.webp", quality=90, method=6)
 
 
-def cell(name, size, invert=False, fade=0.08):
+def cell(name, size, invert=False, fade=0.08, floor=14):
     a = np.asarray(Image.open(ART / f"textures/{name}.webp").convert("L").resize((size, size), Image.LANCZOS)).astype(np.float32)
     a = 255 - a if invert else a
-    a = np.clip((a - 14) * 255 / 235, 0, 255)
+    a = np.clip((a - floor) * 255 / (249 - floor), 0, 255)
     r = np.linspace(-1, 1, size)
     e = np.clip((1 - np.abs(r)) / fade, 0, 1)
     return a * np.minimum(e[:, None], e[None, :])
@@ -69,6 +72,6 @@ DC = ["dc_blood_0", "dc_blood_1", "dc_blood_2", "dc_blood_3", "dc_crack", "dc_ru
 dec = np.zeros((1024, 2048), np.uint8)
 for i, n in enumerate(DC):
     y, x = i // 4 * 512, i % 4 * 512
-    dec[y:y + 512, x:x + 512] = cell(n, 512, invert="blood" in n)
+    dec[y:y + 512, x:x + 512] = cell(n, 512, invert="blood" in n, floor=70 if n == "dc_crack" else 24)
 Image.fromarray(dec).save(PUB / "tex/decals.webp", quality=86, method=6)
 print("packed", sum(f.stat().st_size for d in ("icons", "ui", "tex") for f in (PUB / d).iterdir()) // 1024, "KB")

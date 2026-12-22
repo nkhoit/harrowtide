@@ -65,7 +65,7 @@ for (;;) {
   const s = await page.evaluate(() => {
     const g = window.game, p = g.p;
     if (window.god) p.hp = p.max;
-    const near = g.horde.near(p.x, p.z, 11, []).filter((e) => e.alive), R = g.cls === 'wizard' || g.cls === 'hunter' ? 6 : 1.9;
+    const near = g.horde.near(p.x, p.z, 11, []).filter((e) => e.alive), R = (g.cls === 'wizard' || g.cls === 'hunter' ? 6 : 1.9) + (p.hp < p.max * 0.5 ? 3 : 0);
     let fx = 0, fz = 0, best = null, bd = 1e9;
     for (const e of near) { const dx = p.x - e.x, dz = p.z - e.z, d = Math.hypot(dx, dz) || 1; if (d < R + 3) { const w = (R + 3 - d) / d; fx += dx * w; fz += dz * w; } const v = d - (e.elite || e.boss ? 3 : 0); if (v < bd) { bd = v; best = e; } }
     for (const f of g.arms.foes) { const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz); if (d < 3) { fx += (-f.vz / 7) * 2; fz += (f.vx / 7) * 2; } }
@@ -94,7 +94,7 @@ for (;;) {
   await btn('left', s.near > 0); await btn('right', s.near > 0); await btn('middle', s.near > 1);
   for (const k of ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF']) await key(k, s.near > 1);
   if (s.take) await page.keyboard.press('KeyG');
-  if ((s.close > 5 || s.hp < s.max * 0.35) && Math.random() < 0.15) await page.keyboard.press('Space');
+  if (((s.close > 4 && s.hp < s.max * 0.7) || s.hp < s.max * 0.35) && Math.random() < 0.3) await page.keyboard.press('Space');
   if (el - lastLog > 5) {
     lastLog = el;
     const f = await page.evaluate(() => new Promise((r) => { let n = 0, worst = 0, a = performance.now(), l = a; const k = () => { const t = performance.now(); worst = Math.max(worst, t - l); l = t; if (++n < 40) requestAnimationFrame(k); else r({ fps: 40000 / (t - a), worst }); }; requestAnimationFrame(k); }));
@@ -106,7 +106,7 @@ for (;;) {
   if (el > seconds) break;
   await page.waitForTimeout(35);
 }
-if (ended) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${cls}_end.png` }); console.log('ENDED', ended.won ? 'VICTORY' : 'DEATH', 'at', (ended.t / 60).toFixed(2), 'min, level', ended.lvl, 'kills', ended.kills, '|', ended.bar, '|', ended.w); if (arg('restart', false)) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); console.log('restarted, time', await page.evaluate(() => window.game.time.toFixed(2))); } }
+if (ended) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${cls}_end.png` }); console.log('ENDED', ended.won ? 'VICTORY' : 'DEATH', 'at', (ended.t / 60).toFixed(2), 'min, level', ended.lvl, 'kills', ended.kills, '|', ended.bar, '|', ended.w, '| hurt by', await page.evaluate(() => Object.entries(window.game.hurtBy).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + ' ' + Math.round(v)).join(', '))); if (arg('restart', false)) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); console.log('restarted, time', await page.evaluate(() => window.game.time.toFixed(2))); } }
 if (arg('video', false)) { const b64 = await page.evaluate(() => new Promise((r) => { window.rec.onstop = async () => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob(window.chunks)); }; window.rec.stop(); })); writeFileSync(`${out}/${cls}.webm`, Buffer.from(b64, 'base64')); }
 console.log('fps min', Math.min(...fps.map((f) => f.fps)).toFixed(0), 'avg', (fps.reduce((a, f) => a + f.fps, 0) / fps.length).toFixed(0), 'peak alive', Math.max(...fps.map((f) => f.alive)));
 console.log(errors.length ? 'CONSOLE:\n' + [...new Set(errors)].slice(0, 15).join('\n') : 'console clean');
