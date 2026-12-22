@@ -1,5 +1,81 @@
-"""Clip library: every animation in the game, as functions of normalised time. See character.py for the units."""
+"""Every animation in the game, as functions of time. See character.py for the units.
+
+Two kinds of source, freely blended:
+  lib()  frames of the CC0 motion library in art/motion, retimed, with edits layered on top
+  seq()  hand-keyed poses, for moves the library lacks
+A clip is (seconds, sample, extra). extra may hold loop, travel (metres per cycle in the library), and the marks the game reads:
+hit (the blow lands), swing (blade is cutting, start and end) and end (the next attack may begin; the rest is recovery).
+"""
 import math
+from pathlib import Path
+import numpy as np
+
+
+FPS = 30
+
+
+class Library:
+    def __init__(self, path):
+        z = np.load(path)
+        self.names = [str(b) for b in z["bones"]]
+        self.at = {b: i for i, b in enumerate(self.names)}
+        self.bind = {b: v.astype(float) for b, v in zip(self.names, z["bind"])}
+        self.clips = {k[:-2]: (z[k].astype(float), z[k[:-2] + ".p"].astype(float), z[k[:-2] + ".r"].astype(float)) for k in z.files if k.endswith(".q")}
+        self.leg = sum(np.linalg.norm(self.bind[a] - self.bind[b]) for a, b in (("thigh_l", "calf_l"), ("calf_l", "foot_l")))
+        self.thumb = {}
+        for s, v in zip("lr", z["thumb"]):
+            f = self.bind["hand_" + s] - self.bind["lowerarm_" + s]
+            f /= np.linalg.norm(f)
+            u = v - self.bind["hand_" + s]
+            u -= f * u.dot(f)
+            self.thumb[s] = tuple(u / np.linalg.norm(u))
+
+    def frame(self, clip, f, mirror=False, travel=False, yaw=0.0):
+        q, p, r = self.clips[clip]
+        f = max(0.0, min(len(q) - 1, f))
+        i, k = int(f), f - int(f)
+        j = min(i + 1, len(q) - 1)
+        b = np.where((q[i] * q[j]).sum(1, keepdims=True) < 0, -q[j], q[j])
+        g = q[i] * (1 - k) + b * k
+        g /= np.linalg.norm(g, axis=1, keepdims=True)
+        pel = p[i] * (1 - k) + p[j] * k
+        if not travel:
+            pel = pel - (r[i] * (1 - k) + r[j] * k)
+        rot = lambda b, v: self._rot(g[self.at[b]], v)
+        ank, knee = {}, {}
+        for s in "lr":
+            th = pel + rot("pelvis", self.bind["thigh_" + s] - self.bind["pelvis"])
+            kn = th + rot("thigh_" + s, self.bind["calf_" + s] - self.bind["thigh_" + s])
+            an = kn + rot("calf_" + s, self.bind["foot_" + s] - self.bind["calf_" + s])
+            ank[s] = (an - self.bind["foot_" + s]) / self.leg
+            knee[s] = rot("thigh_" + s, np.array((0, -1.0, 0))) + rot("calf_" + s, np.array((0, -1.0, 0)))
+        out = {"q": {b: g[k] for b, k in self.at.items()}, "hip": (pel - self.bind["pelvis"]) / self.leg, "ank": ank, "knee": knee}
+        if mirror:
+            fl, sw = np.array((1, -1, -1, 1.0)), lambda b: b[:-1] + ("r" if b[-1] == "l" else "l") if b[-2] == "_" else b
+            m = np.array((-1, 1, 1.0))
+            out = {"q": {sw(b): v * fl for b, v in out["q"].items()}, "hip": out["hip"] * m, "ank": {"lr"[s == "l"]: v * m for s, v in ank.items()}, "knee": {"lr"[s == "l"]: v * m for s, v in knee.items()}}
+        if yaw:
+            a = math.radians(yaw)
+            z = np.array((0, 0, math.sin(a / 2), math.cos(a / 2)))
+            turn = lambda v: self._rot(z, np.asarray(v))
+            out = {"q": {b: self._mul(z, v) for b, v in out["q"].items()}, "hip": turn(out["hip"]), "ank": {s: turn(v) for s, v in out["ank"].items()}, "knee": {s: turn(v) for s, v in out["knee"].items()}}
+        return out
+
+    @staticmethod
+    def _rot(q, v):
+        t = 2 * np.cross(q[:3], v)
+        return v + q[3] * t + np.cross(q[:3], t)
+
+    @staticmethod
+    def _mul(a, b):
+        return np.concatenate([a[3] * b[:3] + b[3] * a[:3] + np.cross(a[:3], b[:3]), [a[3] * b[3] - a[:3].dot(b[:3])]])
+
+    def travel(self, clip):
+        r = self.clips[clip][2]
+        return float(np.linalg.norm((r[-1] - r[0])[:2])) / self.leg
+
+
+LIB = Library(Path(__file__).resolve().parents[2] / "art/motion/library.npz")
 
 # ---------------------------------------------------------------- humanoid poses
 BASE = dict(hip=(0, 0, -0.03), hr=(0, 0, 0), sp=(0, 0, 0), hd=(0, 0, 0), rh=(-0.42, 0.18, -0.85), lh=(0.42, 0.18, -0.85), rw=(0, 1, 0.1), lw=(0, 1, 0.1),
@@ -38,6 +114,56 @@ def seq(base, *keys, loop_end=None):
         return ks[-1][2]
     return sample
 
+
+def track(keys):
+    """keys: (seconds, value[, ease into it]) for one channel; holds before the first and after the last."""
+    def at(t):
+        if t <= keys[0][0]:
+            return keys[0][1]
+        for a, b in zip(keys, keys[1:]):
+            if t <= b[0]:
+                return mix(a[1], b[1], EASE[b[2] if len(b) > 2 else "io"]((t - a[0]) / max(1e-6, b[0] - a[0])))
+        return keys[-1][1]
+    return at
+
+
+def warp(keys):
+    """Monotone cubic through (seconds, source frame), so retiming never jerks."""
+    x, y = np.array([k[0] for k in keys], float), np.array([k[1] for k in keys], float)
+    d = np.diff(y) / np.diff(x)
+    m = np.concatenate([[d[0]], [0 if a * b <= 0 else 2 * a * b / (a + b) for a, b in zip(d, d[1:])], [d[-1]]])
+
+    def at(t):
+        i = int(np.clip(np.searchsorted(x, t) - 1, 0, len(d) - 1))
+        h = x[i + 1] - x[i]
+        s = min(1, max(0, (t - x[i]) / h))
+        return (1 + 2 * s) * (1 - s) ** 2 * y[i] + s * (1 - s) ** 2 * h * m[i] + s * s * (3 - 2 * s) * y[i + 1] + s * s * (s - 1) * h * m[i + 1]
+    return at
+
+
+def lib(clip, keys, yaw=0, mirror=False, travel=False, **ch):
+    """Library frames against time. Every extra argument is an edit channel (see character.edit): a constant or a list of keys."""
+    w, ch = warp(keys), {k: track(v) if isinstance(v, list) else (lambda t, v=v: v) for k, v in ch.items()}
+    y = track(yaw) if isinstance(yaw, list) else lambda t: yaw
+
+    def s(t):
+        return {**LIB.frame(clip, w(t), mirror, travel, y(t)), "edit": {k: f(t) for k, f in ch.items()}}
+    return s
+
+
+def cross(a, b, t0, t1):
+    """a until t0, b from t1, blended between."""
+    return lambda t: a(t) if t <= t0 else b(t) if t >= t1 else {"mix": (a(t), b(t), EASE["io"]((t - t0) / (t1 - t0)))}
+
+
+def clip(dur, s, hit=None, swing=None, end=None, **extra):
+    """Times are in seconds; the game reads fractions."""
+    for k, v in (("hit", hit), ("end", end)):
+        if v is not None:
+            extra[k] = round(v / dur, 4)
+    if swing:
+        extra["swing"] = [round(v / dur, 4) for v in swing]
+    return dur, (lambda t: s(t * dur)), extra
 
 def idle(g, dur=2.4, breath=1.0):
     def s(t):
@@ -296,6 +422,71 @@ HERO = {
     "leap": (leap, {}), "roar": (roar, {}), "dash": (dash, {}), "channel": (channel, {}), "meditate": (meditate, {}), "death": (death, {}),
 }
 
+# ---------------------------------------------------------------- warrior
+# Left foot leads. The feet stay planted through a chain of swings, so the hips turn and shift over them without sliding;
+# only the lead foot lifts, and stamps down as the blade comes through.
+FEET = dict(lf=(0.03, 0.27, 0), rf=(-0.07, -0.27, 0), lfy=8, rfy=-42, lfp=0, rfp=0, plant=1.0)
+
+
+def sword_idle():
+    return clip(56 / 30, lib("Sword_Idle", [(0, 0), (56 / 30, 50)], look=0.8, **FEET), loop=True)
+
+
+def guard(t):
+    return sword_idle()[1](0)
+
+
+def run(clip_="Jog_Fwd_Loop", speed=5.9, **ch):
+    """speed: how fast the planted foot travels in the library clip, in metres a second. The game matches it to the ground."""
+    n = len(LIB.clips[clip_][0]) - 1
+    return clip(n / FPS, lib(clip_, [(0, 0), (n / FPS, n)], **ch), loop=True, travel=speed * n / FPS / LIB.leg)
+
+
+def warrior_run():  # blade carried low and behind
+    return run(rh=[(0, (-0.56, -0.16, -0.70)), (14 / 30, (-0.52, 0.02, -0.72)), (28 / 30, (-0.56, -0.16, -0.70))], rhk=0.85, rw=(-0.42, -0.72, -0.12), rwk=0.95, spine=(0, 5, 0))
+
+
+def onward(s, load, end=1.10):
+    """Follow-through runs into the wind-up of the next cut in the chain; if none comes, it settles back to guard."""
+    return cross(cross(s, load, 0.43, 0.74), guard, 0.62, end - 0.06)
+
+
+def stamp(t0, t1, reach=0.40, back=0.27, lift=0.15):
+    """Lead foot: lifts from t0, lands at t1 further forward, and is drawn back in recovery."""
+    return [(0, (0.03, back, 0)), (t0, (0.03, back, 0)), ((t0 + t1) / 2, (0.03, (back + reach) / 2, lift), "out"), (t1, (0.03, reach, 0), "in"), (0.70, (0.03, reach, 0)), (0.82, (0.03, (back + reach) / 2, 0.07)), (0.94, (0.03, back, 0))]
+
+
+def slash_a():  # high right to low left
+    s = lib("Sword_Attack", [(0, 4.5), (0.15, 8.4), (0.225, 9.7), (0.35, 14.7), (0.42, 15.8), (0.62, 19), (1.10, 22)], look=0.85, **{
+        **FEET, "lf": stamp(0.07, 0.285), "rfy": [(0, -42), (0.23, -42), (0.37, 6), (0.62, 0), (0.95, -42)], "rfp": [(0, 0), (0.23, 0), (0.37, -42), (0.62, -36), (0.95, 0)],
+        "hip": [(0, (0, -0.02, 0)), (0.2, (-0.03, -0.13, 0.04)), (0.35, (0.02, 0.15, 0.02), "in"), (0.62, (0.02, 0.09, 0.03)), (0.98, (0, 0, 0))],
+        "spine": [(0.34, (0, 0, 0)), (0.42, (10, 3, 0), "out"), (0.6, (0, 0, 0))]})
+    return clip(1.10, onward(s, lambda t: slash_b()[1](0)), hit=0.30, swing=(0.215, 0.375), end=0.60)
+
+
+def slash_b():  # low left to right, backhand
+    s = lib("Sword_Regular_B", [(0, 3.2), (0.14, 5.6), (0.22, 6.5), (0.34, 9.7), (0.42, 11), (0.62, 15), (1.10, 16)], look=0.85, **{
+        **FEET, "lf": [(0, (0.03, 0.40, 0)), (0.70, (0.03, 0.40, 0)), (0.82, (0.03, 0.33, 0.07)), (0.94, (0.03, 0.27, 0))], "lfy": [(0, 24), (0.22, 24), (0.38, -8), (0.7, -8), (0.95, 8)],
+        "rfy": [(0, 0), (0.2, 0), (0.38, -50), (1, -42)], "rfp": [(0, -36), (0.2, -30), (0.36, 0)],
+        "hip": [(0, (0.02, 0.05, 0.08)), (0.2, (0.04, -0.04, 0.05)), (0.34, (-0.02, 0.13, 0.05), "in"), (0.62, (-0.02, 0.07, 0.07)), (0.95, (0, 0, 0))],
+        "spine": [(0.34, (0, 0, 0)), (0.43, (-14, 2, 0), "out"), (0.6, (4, 0, 0))], "armR": [(0.42, (0, 0, 0)), (0.62, (8, 0, -10))]})
+    return clip(1.10, onward(s, lambda t: slash_c()[1](0)), hit=0.295, swing=(0.215, 0.375), end=0.60)
+
+
+def slash_c():  # low right to high left, rising
+    s = lib("Sword_Regular_A", [(0, 3.4), (0.15, 4.9), (0.23, 5.7), (0.36, 8.9), (0.45, 10), (0.62, 12.5), (1.10, 13)], look=0.85, **{
+        **FEET, "lf": stamp(0.08, 0.30, 0.42), "rfy": [(0, -42), (0.23, -42), (0.4, 20), (0.62, 14), (0.95, -42)], "rfp": [(0, 0), (0.23, 0), (0.4, -48), (0.62, -40), (0.95, 0)],
+        "hip": [(0, (0, -0.02, 0)), (0.2, (-0.04, -0.13, 0.02)), (0.36, (0.02, 0.16, 0.1), "in"), (0.62, (0.02, 0.10, 0.1)), (0.95, (0, 0, 0))],
+        "spine": [(0.36, (0, 0, 0)), (0.45, (8, -6, 0), "out"), (0.62, (-6, 0, 0))]})
+    # Unwind through the front: straight back to the first cut's wind-up would turn the chest the long way round.
+    raised = lib("Sword_Attack", [(0, 26), (1, 30)], look=0.85, lf=(0.03, 0.42, 0), **{k: v for k, v in FEET.items() if k != "lf"})
+    return clip(1.10, cross(cross(s, lambda t: raised(max(0, t - 0.42)), 0.42, 0.66), guard, 0.62, 1.04), hit=0.31, swing=(0.22, 0.385), end=0.60)
+
+
+CLASS = {
+    "warrior": {"idle_one": (sword_idle, {}), "run_one": (warrior_run, {}), "slash_a": (slash_a, {}), "slash_b": (slash_b, {}), "slash_c": (slash_c, {})},
+}
+
 # ---------------------------------------------------------------- beasts
 QB = dict(hip=(0, 0, -0.02), hr=(0, 0, 0), sp=(0, 0, 0), hd=(0, 0, 0), tail=(0, 0, 0), fl=(0, 0, 0), fr=(0, 0, 0), bl=(0, 0, 0), br=(0, 0, 0), legs=0)
 
@@ -343,9 +534,13 @@ def crab_death(dur=0.8):
     return dur, seq(CB, (0.2, "out", dict(hip=(0, 0, 0.6), hr=(0, 0, 40), lg=(0, 40) * 6)), (0.6, "in", lie), (1, "io", {**lie, "lg": (0, -80) * 6})), {}
 
 
-def resolve(name, c):
+def names(id_, c):
+    return list({**HERO, **CLASS.get(id_[5:], {})}) if c["clips"] == "hero" else list(c["clips"])
+
+
+def resolve(id_, name, c):
     if c["clips"] == "hero":
-        return HERO[name]
+        return {**HERO, **CLASS.get(id_[5:], {})}[name]
     fn, kw = c["clips"][name]
     kw = dict(kw)
     if kw.get("g") in ("armed", "heavy", "base") and fn != "boss_idle":

@@ -151,11 +151,12 @@ class Decals {
   flush() { if (this.dirty) { this.A.needsUpdate = this.B.needsUpdate = this.C.needsUpdate = true; this.dirty = false; } }
 }
 
-type Kind = 'arc' | 'ring' | 'burst' | 'zone' | 'tele' | 'beam' | 'pillar';
-interface Shape { kind: Kind; mesh: THREE.Mesh; u: Record<string, THREE.IUniform>; t: number; d: number; on: boolean; hold: boolean; follow?: () => { x: number; z: number; yaw?: number } | null }
+type Kind = 'arc' | 'trail' | 'ring' | 'burst' | 'zone' | 'tele' | 'beam' | 'pillar';
+interface Shape { kind: Kind; mesh: THREE.Mesh; u: Record<string, THREE.IUniform>; t: number; d: number; on: boolean; hold: boolean; follow?: () => { x: number; z: number; yaw?: number } | null; drive?: (dt: number) => number }
 
 const VERT: Record<Kind, string> = {
   arc: `vec3 p = position; float a = (uv.x - .5) * 2. * uA.x; float r = mix(uA.y, uA.z, uv.y); p = vec3(sin(a) * r, 0., cos(a) * r); p.y += sin(a * .5 * uA.w) * r * .22 * uA.w;`,
+  trail: `vec3 p = position;`,
   ring: `float r = mix(uA.x, uA.y, 1. - pow(1. - uT, 2.4)); float wd = uA.z * .62 * (1. - uT * .6); float q = r + (uv.y - .5) * 2. * wd; float a = uv.x * 6.28318; vec3 p = vec3(sin(a) * q, sin(uv.y * 3.14) * wd * uA.w * (1. - uT), cos(a) * q);`,
   burst: `vec3 p = position * mix(uA.x, uA.y, 1. - pow(1. - uT, 3.));`,
   zone: `vec3 p = vec3(position.x, 0., position.z) * uA.x;`,
@@ -169,6 +170,10 @@ const FRAG: Record<Kind, string> = {
     float body = step(sw, head) * (1. - tail); float er = smoothstep(tail * .95, tail * .95 + .25, n + .18 * vU.y);
     float edge = smoothstep(.0, .35, vU.y) * smoothstep(1., .86, vU.y); float core = smoothstep(.72, .93, vU.y) * smoothstep(1., .95, vU.y);
     float k = body * er * edge * smoothstep(0., .08, sw) * smoothstep(1., .9, sw); a = k * (.42 + .6 * vU.y); a *= .5 / (1. + max(0., uA.z - 4.5) * .3); col = uC * (.55 + n * .7) + vec3(.9) * core * k; a += core * k * .35;`,
+  trail: `float age = uA.x - vU.x, t = clamp(age / uA.y, 0., 1.), v = vU.y; float n = texture2D(uNoise, vec2(vU.x * 1.1 - uTime * .5, v * .6 + uSeed)).r;
+    float lit = smoothstep(0., .015, age) * smoothstep(0., .2, vU.x) * smoothstep(1.02, .85, vU.x); float er = smoothstep(t * 1.05 - .15, t * 1.05 + .2, n * .7 + (1. - abs(v - .7)) * .4);
+    float body = v < .7 ? pow(v / .7, 2.6) : pow((1. - v) / .3, 2.4) * .4, core = smoothstep(.62, .69, v) * smoothstep(.735, .7, v), lead = smoothstep(.16, 0., age) * smoothstep(.1, .6, v) * smoothstep(.95, .72, v);
+    a = lit * er * (1. - t) * (body * (.07 + n * .2) + core * .3 * (1. - t * .6) + lead * .12); col = uC * (.6 + n * .6) + vec3(.6) * core * (1. - t);`,
   ring: `float n = texture2D(uNoise, vec2(vU.x * 6., uT * .5 + uSeed)).r; float e = 1. - abs(vU.y - .5) * 2.; e = clamp(e, 0., 1.); a = (pow(e, 2.2) * .5 + smoothstep(.8, 1., e) * .35) * (1. - uT) * (1. - .75 * smoothstep(n - .1, n + .35, uT * 1.1)); col = uC * (.6 + e * e * .5);`,
   burst: `float f = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 1.7); float n = texture2D(uNoise, vU * vec2(3., 2.) + uSeed + uT * .25).r; a = (f * .42 + .04) * smoothstep(uT, uT + .3, n + .12) * (1. - uT * uT); col = uC * (.5 + n * .7);`,
   zone: `vec2 q = (vU - .5) * 2.; float r = length(q); float an = atan(q.x, q.y); float n = texture2D(uNoise, vec2(an / 6.28318 * 3., r * .7 - uTime * .16) + uSeed).r; float n2 = texture2D(uNoise, q * .45 + vec2(uTime * .05, -uTime * .07)).r;
@@ -226,7 +231,7 @@ export class Fx {
     this.noise.needsUpdate = true;
 
     const strip = new THREE.PlaneGeometry(1, 1, 48, 6), disc = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    this.geo = { arc: strip, ring: new THREE.PlaneGeometry(1, 1, 72, 4), burst: new THREE.IcosahedronGeometry(1, 4), zone: disc, tele: disc, beam: new THREE.PlaneGeometry(1, 1), pillar: new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0) };
+    this.geo = { arc: strip, trail: strip, ring: new THREE.PlaneGeometry(1, 1, 72, 4), burst: new THREE.IcosahedronGeometry(1, 4), zone: disc, tele: disc, beam: new THREE.PlaneGeometry(1, 1), pillar: new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0) };
 
     const g = new THREE.BufferGeometry(), MB = 6 * 1400;
     this.boltPos = new Float32Array(MB * 3); this.boltCol = new Float32Array(MB * 4);
@@ -390,7 +395,7 @@ export class Fx {
         vertexShader: `uniform vec4 uA; uniform float uT, uTime; varying vec2 vUv0; varying vec3 vN, vV; void main(){ vUv0 = uv; ${VERT[kind]} vec4 w = modelMatrix * vec4(p, 1.); vN = mat3(modelMatrix) * normal; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
         fragmentShader: `uniform sampler2D uNoise; uniform vec4 uA; uniform vec3 uC; uniform float uT, uTime, uSeed, uDir, uIn; varying vec2 vUv0; varying vec3 vN, vV; void main(){ vec2 vU = clamp(vUv0, 0., 1.); float a = 0.; vec3 col = uC; ${FRAG[kind]} if (a < .003) discard; gl_FragColor = vec4(col * a, clamp(a, 0., 1.)); }`,
       });
-      s = { kind, mesh: new THREE.Mesh(this.geo[kind], m), u, t: 0, d: 1, on: false, hold: false };
+      s = { kind, mesh: new THREE.Mesh(kind === 'trail' ? new THREE.BufferGeometry() : this.geo[kind], m), u, t: 0, d: 1, on: false, hold: false };
       s.mesh.frustumCulled = false;
       s.mesh.renderOrder = kind === 'tele' || kind === 'zone' ? 3 : 10;
       this.view.scene.add(s.mesh);
@@ -399,7 +404,7 @@ export class Fx {
     // Many overlapping effects each give up some brightness, so a screen full of them stays readable.
     let busy = 0;
     if (kind !== 'tele') { for (const q of this.shapes) if (q.on && q.kind !== 'tele' && q.d < 900) busy++; const k = 1 / (1 + Math.max(0, busy - 5) * 0.09); c = [c[0] * k, c[1] * k, c[2] * k]; }
-    s.on = true; s.t = 0; s.d = d; s.hold = hold; s.follow = undefined;
+    s.on = true; s.t = 0; s.d = d; s.hold = hold; s.follow = s.drive = undefined;
     s.mesh.visible = true;
     s.mesh.position.set(x, y, z);
     s.mesh.rotation.set(0, yaw, 0);
@@ -409,6 +414,43 @@ export class Fx {
     return s;
   }
   slash(x: number, y: number, z: number, yaw: number, half: number, range: number, c: RGB, d: number, dir = 1, tilt = 0.6) { return this.shape('arc', x, y, z, d, c, [half * 1.12, range * 0.38, range * 1.04, tilt * dir], yaw, dir); }
+  /**
+   * The streak a blade leaves, built from where it really went, so it starts, stops and slows with the swing. `reach` carries
+   * a fainter gust out to the distance the blow covers. Samples are [progress, base xyz, tip xyz, fighter x and z].
+   */
+  trail(cut: { at: number[][]; live: boolean }, reach: number, c: RGB, tail = 0.9) {
+    const s = this.shape('trail', 0, 0, 0, 3, c, [0, tail, 0, 0]), g = s.mesh.geometry, V = [0, 0.25, 0.45, 0.6, 0.7, 0.82, 1], W = V.length, MAX = 64;
+    if (!g.getAttribute('position')) {
+      const ix: number[] = [];
+      for (let i = 0; i < MAX - 1; i++) for (let j = 0; j < W - 1; j++) { const a = i * W + j; ix.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+      for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]] as const) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(MAX * W * n), n).setUsage(THREE.DynamicDrawUsage));
+      g.setIndex(ix);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4);
+    }
+    const P = g.getAttribute('position') as THREE.BufferAttribute, U = g.getAttribute('uv') as THREE.BufferAttribute;
+    let used = 0, age = 0;
+    g.setDrawRange(0, 0);
+    s.drive = (dt) => {
+      const n = Math.min(MAX, cut.at.length);
+      if (cut.live || n !== used) {
+        used = n;
+        for (let i = 0; i < n; i++) {
+          const [u, bx, by, bz, tx, ty, tz, cx, cz] = cut.at[i], thin = 0.15 + 0.5 * (1 - Math.sin(Math.PI * Math.min(1, Math.max(0, u * 0.96 + 0.02))) ** 0.6), far = Math.hypot(tx - cx, tz - cz), k = Math.max(1.05, Math.min(1.8, reach / Math.max(0.6, far)));
+          for (let j = 0; j < W; j++) {
+            // The bright edge (v = 0.7) is where the tip passed.
+            const v = V[j], w = v <= 0.7 ? thin + (1 - thin) * (v / 0.7) : 1, out = v <= 0.7 ? 1 : 1 + (k - 1) * ((v - 0.7) / 0.3);
+            P.setXYZ(i * W + j, cx + (bx + (tx - bx) * w - cx) * out, Math.max(0.06, by + (ty - by) * w), cz + (bz + (tz - bz) * w - cz) * out);
+            U.setXY(i * W + j, u, v);
+          }
+        }
+        P.needsUpdate = U.needsUpdate = true;
+        g.setDrawRange(0, Math.max(0, n - 1) * (W - 1) * 6);
+      }
+      if (!cut.live) { age += dt * 6; if (!n) s.t = s.d; }
+      return n ? cut.at[n - 1][0] + age : 0;
+    };
+    return s;
+  }
   ring(x: number, z: number, r0: number, r1: number, c: RGB, d: number, h = 0.5) { return this.shape('ring', x, 0.06, z, d, c, [r0, r1, Math.min(1.1, r1 * 0.24), h]); }
   zone(x: number, z: number, r: number, d: number, c: RGB, fill = 1.3) { return this.shape('zone', x, 0.045, z, d, c, [r, fill, 0, 0], 0, 1, true); }
   telegraph(x: number, z: number, r: number, d: number, yaw = 0, halfWidth = 0) { return this.shape('tele', x, 0.05, z, d, [0.95, 0.09, 0.04], [r, halfWidth, 0, halfWidth ? 1 : 0], yaw); }
@@ -450,6 +492,7 @@ export class Fx {
       if (s.t >= s.d) { s.on = false; s.mesh.visible = false; continue; }
       s.u.uT.value = s.t / s.d;
       if (s.hold) s.u.uIn.value = Math.min(1, s.t / 0.18, (s.d - s.t) / 0.25);
+      if (s.drive) { const h = s.drive(dt); (s.u.uA.value as THREE.Vector4).x = h; if (h > 1 + (s.u.uA.value as THREE.Vector4).y) { s.on = false; s.mesh.visible = false; continue; } }
       const f = s.follow?.();
       if (f) { s.mesh.position.x = f.x; s.mesh.position.z = f.z; if (f.yaw !== undefined) s.mesh.rotation.y = f.yaw; }
     }

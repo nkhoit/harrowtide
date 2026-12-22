@@ -2,11 +2,11 @@ import { SKILL } from '../data/skills';
 import { WEAPONS } from '../data/items';
 import { COL, T } from '../engine/fx';
 import type { Input } from '../engine/input';
-import { FIRE, basicAttack, castParams, crystal, type Cast } from './casts';
+import { FIRE, basicAttack, castParams, crystal, trail, type Cast } from './casts';
 import { cooldownOf } from './damage';
 import type { Game } from './game';
 import { CLASS_INFO } from './game';
-import { Hero } from './hero';
+import { Hero, type Cut } from './hero';
 import { SLOTS } from './levelup';
 
 const R = Math.random;
@@ -22,7 +22,7 @@ export class Player {
   safe = 0; hitGap = 0; veil = 0; sure = 0; absorbed = 0; chill = 0; killGlow = 0;
   ghost = { x: 0, z: 0 };
   cool: Record<string, { t: number; n: number }> = {}; // t: time until the next charge; n: charges spent
-  dodges = 2; dodgeT = 0; swing = 0;
+  dodges = 2; dodgeT = 0; swing = 0; private cut: Cut | null = null;
   act: Act | null = null; travel: Travel | null = null;
   hero: Hero;
   input!: Input;
@@ -90,7 +90,7 @@ export class Player {
     if (this.act) {
       const A = this.act;
       A.t += dt;
-      if (!A.fired && A.t >= A.at) { A.fired = true; this.lastFight = g.time; if (A.id === 'attack') basicAttack(g, this.swing++); else this.fire(A.id); }
+      if (!A.fired && A.t >= A.at) { A.fired = true; this.lastFight = g.time; if (A.id === 'attack') basicAttack(g, this.swing++, this.cut); else this.fire(A.id); }
       if (A.t >= A.dur) {
         const slot = g.bar.slots.indexOf(A.id);
         if (A.chan && slot >= 0 && I.held(SLOTS[slot])) { A.t -= A.dur; A.fired = false; g.beat++; A.dur = SKILL[A.id].time / (1 + g.s.aspd / 100); A.at = A.dur * 0.5; g.channelT += A.dur; }
@@ -108,8 +108,11 @@ export class Player {
       return;
     }
     if (!this.act && I.held('LMB') && !I.overUi) {
-      const w = WEAPONS[g.weapon.type], dur = 1 / (g.weapon.aps * (1 + g.s.aspd / 100)), clip = Math.min(dur * 1.12, 0.75);
-      const at = this.hero.play(w.anims[this.swing % w.anims.length], clip) * clip;
+      const w = WEAPONS[g.weapon.type], dur = 1 / (g.weapon.aps * (1 + g.s.aspd / 100));
+      if (g.time - this.lastFight > dur + 0.15) this.swing = 0; // a rested fighter opens with the first cut
+      const clip = w.anims[this.swing % w.anims.length], { hit, from } = this.hero.strike(clip, dur);
+      this.cut = w.pattern === 'arc' ? trail(g, w.range * (1 + g.s.aoe / 100)) : null;
+      const at = Math.min(dur * 0.9, this.cut ? from : hit);
       this.act = { id: 'attack', t: 0, dur, at, fired: false, move: w.weight > 0.7 ? 0.5 : 0.68, chan: false };
       this.lastFight = g.time;
     }

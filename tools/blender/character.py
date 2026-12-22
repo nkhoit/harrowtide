@@ -13,6 +13,7 @@ import bpy, json, math, sys
 from pathlib import Path
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
+from mathutils.kdtree import KDTree
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).parent))
@@ -131,6 +132,7 @@ def fit_humanoid(o, c):
         sn = slab(v, el, d, 0.02 * H, g("armr", 0.09))
         el = el.lerp(sn, 0.7) + BACK * 0.004 * H
         J["ua" + n], J["fa" + n], J["ha" + n], J["we" + n] = sh, el, slab(v, wrist, d, 0.02 * H, 0.08 * H), hand
+        J["cl" + n] = Vector((s * 0.02 * H, cy, sh.z + 0.005 * H))
         foot = v[(v[:, 2] < 0.05 * H) & (v[:, 0] * s > 0)]
         if c.get("legless"):
             J["th" + n], J["sh" + n], J["fo" + n] = Vector((s * 0.05 * H, cy, 0.5 * H)), Vector((s * 0.05 * H, cy, 0.28 * H)), Vector((s * 0.05 * H, cy, 0.08 * H))
@@ -150,7 +152,7 @@ HUMAN = [  # bone, parent, head joint, tail joint
     ("hips", None, "hips", "spine"), ("spine", "hips", "spine", "chest"), ("chest", "spine", "chest", "neck"),
     ("neck", "chest", "neck", "head"), ("head", "neck", "head", "top"),
 ] + [b for n in "LR" for b in (
-    ("upperarm_" + n, "chest", "ua" + n, "fa" + n), ("forearm_" + n, "upperarm_" + n, "fa" + n, "ha" + n),
+    ("clav_" + n, "chest", "cl" + n, "ua" + n), ("upperarm_" + n, "clav_" + n, "ua" + n, "fa" + n), ("forearm_" + n, "upperarm_" + n, "fa" + n, "ha" + n),
     ("hand_" + n, "forearm_" + n, "ha" + n, "we" + n), ("weapon_" + n, "hand_" + n, "we" + n, None),
     ("thigh_" + n, "hips", "th" + n, "sh" + n), ("shin_" + n, "thigh_" + n, "sh" + n, "fo" + n), ("foot_" + n, "shin_" + n, "fo" + n, "to" + n))]
 
@@ -176,29 +178,53 @@ def make_armature(o, bones, J, H):
     return arm
 
 
+def heat_weights(o, arm, names, H):
+    """Blender's heat weights, solved on a watertight copy: on the game mesh the solver gives up over a single bad edge."""
+    for voxel in (0.011, 0.016, 0.022):
+        q = o.copy()
+        q.data = o.data.copy()
+        bpy.context.scene.collection.objects.link(q)
+        bpy.ops.object.select_all(action="DESELECT")
+        q.select_set(True)
+        bpy.context.view_layer.objects.active = q
+        m = q.modifiers.new("r", "REMESH")
+        m.mode, m.voxel_size = "VOXEL", voxel * H
+        bpy.ops.object.modifier_apply(modifier="r")
+        arm.select_set(True)
+        bpy.context.view_layer.objects.active = arm
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+        gi = {q.vertex_groups[n].index: k for k, n in enumerate(names) if n in q.vertex_groups}
+        W = np.zeros((len(q.data.vertices), len(names)), np.float32)
+        for i, vt in enumerate(q.data.vertices):
+            for g in vt.groups:
+                if g.group in gi:
+                    W[i, gi[g.group]] = g.weight
+        good = W.sum(1) > 0.05
+        pv = coords(q)
+        bpy.data.objects.remove(q)
+        if good.mean() > 0.9:
+            tree = KDTree(int(good.sum()))
+            for i, x in enumerate(pv[good]):
+                tree.insert(x, i)
+            tree.balance()
+            W, out = W[good], []
+            for x in coords(o):
+                near = tree.find_n(x, 5)
+                w = np.array([1 / (n[2] + 1e-4 * H) for n in near])
+                out.append((W[[n[1] for n in near]] * w[:, None]).sum(0) / w.sum())
+            return np.array(out, np.float32)
+    raise RuntimeError(f"no heat weights for {o.name}")
+
+
 def skin(o, arm, bones, J, c):
-    bpy.ops.object.select_all(action="DESELECT")
-    o.select_set(True)
-    arm.select_set(True)
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     v = coords(o)
     names = [b[0] for b in bones if b[3]]
-    gi = {o.vertex_groups[n].index: k for k, n in enumerate(names) if n in o.vertex_groups}
-    W = np.zeros((len(v), len(names)), np.float32)
-    for i, vt in enumerate(o.data.vertices):
-        for g in vt.groups:
-            if g.group in gi:
-                W[i, gi[g.group]] = g.weight
+    W = heat_weights(o, arm, names, c["height"])
+    print("SKIN", o.name, "verts", len(v))
     seg = np.array([(J[b[2]][:], J[b[3]][:]) for b in bones if b[3]])
-    bad = W.sum(1) < 0.05
-    print("SKIN", o.name, "verts", len(v), "unweighted by heat:", int(bad.sum()))
     ab = seg[:, 1] - seg[:, 0]
     t = np.clip(((v[:, None] - seg[None, :, 0]) * ab[None]).sum(2) / (ab ** 2).sum(1)[None], 0, 1)
     dist = np.linalg.norm(v[:, None] - (seg[None, :, 0] + t[..., None] * ab[None]), axis=2)
-    if bad.any():
-        near = 1 / (dist[bad] + 1e-3) ** 6
-        W[bad] = near / near.sum(1, keepdims=True)
     if c["kind"] == "humanoid":
         H = c["height"]
         idx = {n: k for k, n in enumerate(names)}
@@ -208,12 +234,13 @@ def skin(o, arm, bones, J, c):
             mv = W[:, idx[n]] * cloth
             W[:, idx[n]] -= mv
             W[:, idx["hips"]] += mv
-        # Mantles and pauldrons belong to the torso: upper arms only own what is close to the bone.
+        # Mantles and pauldrons ride on the torso and collarbone: upper arms only own what is close to the bone.
         for n in ("upperarm_L", "upperarm_R"):
             own = np.clip(1.9 - dist[:, idx[n]] / (c.get("armw", 0.055) * H), 0, 1)
             mv = W[:, idx[n]] * (1 - own)
             W[:, idx[n]] -= mv
-            W[:, idx["chest"]] += mv
+            W[:, idx["chest"]] += mv * 0.45
+            W[:, idx["clav_" + n[-1]]] += mv * 0.55
         # Legs must never pick up the hands and vice versa in the A-pose.
         for s, n in ((1, "L"), (-1, "R")):
             hand = (v[:, 0] * s > abs(J["fa" + n].x) * 0.9) & (v[:, 2] > 0.28 * H)
@@ -232,13 +259,13 @@ def skin(o, arm, bones, J, c):
     kth = np.sort(W, 1)[:, -4][:, None]
     W[W < kth] = 0
     W /= W.sum(1, keepdims=True) + 1e-9
-    for n in names:
-        if n in o.vertex_groups:
-            o.vertex_groups.remove(o.vertex_groups[n])
     for k, n in enumerate(names):
         g = o.vertex_groups.new(name=n)
         for i in np.nonzero(W[:, k] > 0.004)[0]:
             g.add([int(i)], float(W[i, k]), "REPLACE")
+    o.parent = arm
+    m = o.modifiers.new("a", "ARMATURE")
+    m.object = arm
 
 
 def attach_weapon(o, arm, w, J):
@@ -267,58 +294,216 @@ def attach_weapon(o, arm, w, J):
 
 
 # ---------------------------------------------------------------- posing
-def pose_humanoid(p, J, c):
-    H = c["height"]
-    D, P = {}, {}
-    leg = (J["thL"] - J["shL"]).length + (J["shL"] - J["foL"]).length
+# A solved pose is (R, off, ank, pole): the rotation of every bone away from rest in armature axes, the hip offset, and
+# where each ankle goes with the direction its knee points. Legs are solved last, so blended poses keep their footing.
+UPPER = ["hips", "spine", "chest", "neck", "head"] + [b + n for n in ("L", "R") for b in ("clav_", "upperarm_", "forearm_", "hand_", "weapon_", "foot_")]
+
+
+def leg_length(J):
+    return (J["thL"] - J["shL"]).length + (J["shL"] - J["foL"]).length
+
+
+def joints(D, off, J):
+    """Positions of the torso and shoulder joints for a set of rotations."""
+    P = {"hips": J["hips"] + off}
+    P["spine"] = P["hips"] + D["hips"] @ (J["spine"] - J["hips"])
+    P["chest"] = P["spine"] + D["spine"] @ (J["chest"] - J["spine"])
+    for n in "LR":
+        P["cl" + n] = P["chest"] + D["chest"] @ (J["cl" + n] - J["chest"])
+        P["ua" + n] = P["cl" + n] + D["clav_" + n] @ (J["ua" + n] - J["cl" + n])
+    return P
+
+
+def reach(D, P, J, n, target, pole):
+    """Bend one arm so the hand arrives at target."""
+    a, b = (J["ua" + n] - J["fa" + n]).length, (J["fa" + n] - J["we" + n]).length
+    el, hd = two_bone(P["ua" + n], target, a, b, pole)
+    rp = Vector((0, 1, -0.4))
+    D["upperarm_" + n] = turn(el - P["ua" + n], pole, J["fa" + n] - J["ua" + n], rp)
+    D["forearm_" + n] = turn(hd - el, pole, J["we" + n] - J["fa" + n], rp)
+    return el, hd
+
+
+def grip_hand(D, J, n, blade, along, blend):
+    Dw = turn(blade, along, FWD, J["we" + n] - J["fa" + n])
+    D["weapon_" + n] = Dw
+    D["hand_" + n] = D["forearm_" + n].to_quaternion().slerp(Dw.to_quaternion(), blend).to_matrix()
+
+
+def feet(p, J, c, hips_yaw):
+    leg, ank, pole, rot = leg_length(J), {}, {}, {}
+    for n, s, k in (("R", -1, "r"), ("L", 1, "l")):
+        base = J["fo" + n].copy()
+        base.x *= c.get("stance", 0.7)
+        pitch, yaw = p[k + "fp"], p.get(k + "fy", hips_yaw * 0.4)
+        ank[n] = base + body(Vector(p[k + "f"])) * leg
+        # Rising onto the toes lifts the ankle, so the toes stay on the ground.
+        if p.get("toes") and pitch < 0:
+            ank[n].z += math.sin(math.radians(-pitch)) * (J["to" + n] - J["fo" + n]).length * 0.8
+        pole[n] = euler((yaw * 0.8 + s * 8 if (k + "fy") in p else hips_yaw * 0.6 + s * 8, 0, 0)) @ FWD
+        rot[n] = euler((yaw, -pitch, 0))
+    return ank, pole, rot
+
+
+def solve_keyed(p, J, c):
+    D = {}
+    leg = leg_length(J)
     D["hips"] = euler(p["hr"])
     D["spine"] = D["hips"] @ euler(p["sp"], 0.5)
     D["chest"] = D["spine"] @ euler(p["sp"], 0.5)
     D["neck"] = D["chest"] @ euler(p["hd"], 0.4)
     D["head"] = D["neck"] @ euler(p["hd"], 0.6)
     off = body(p["hip"]) * leg
-    P["hips"] = J["hips"] + off
-    P["spine"] = P["hips"] + D["hips"] @ (J["spine"] - J["hips"])
-    P["chest"] = P["spine"] + D["spine"] @ (J["chest"] - J["spine"])
     mid = (J["uaL"] + J["uaR"]) / 2
     al = lambda n: (J["ua" + n] - J["fa" + n]).length + (J["fa" + n] - J["we" + n]).length
-    hands = {}
     for n, s in (("R", -1), ("L", 1)):
-        A = al(n)
         t = Vector(p["rh" if n == "R" else "lh"])
         if n == "L" and p["grip"] > 0:
-            off_hand = Vector(p["rh"]) + Vector(p["rw"]).normalized() * p["gripo"]
-            t = t.lerp(off_hand, p["grip"])
-        S = P["chest"] + D["chest"] @ (J["ua" + n] - J["chest"])
-        T = P["chest"] + D["chest"] @ (mid - J["chest"] + body(t) * A)
+            t = t.lerp(Vector(p["rh"]) + Vector(p["rw"]).normalized() * p["gripo"], p["grip"])
+        # The shoulder rises and rolls forward with the hand.
+        up, fwd = max(0, min(1, t.z + 0.35)), max(-0.5, min(1, t.y - 0.3 - s * t.x * 0.5))
+        D["clav_" + n] = D["chest"] @ euler((-s * 16 * fwd, 0, -s * 26 * up))
+        P = joints({**D, "clav_L": D["clav_" + n], "clav_R": D["clav_" + n]}, off, J)
+        T = P["chest"] + D["chest"] @ (mid - J["chest"] + body(t) * al(n))
         pole = D["chest"] @ body(Vector((s * p["elb"][0], p["elb"][1], p["elb"][2])))
-        a, b = (J["ua" + n] - J["fa" + n]).length, (J["fa" + n] - J["we" + n]).length
-        el, hd = two_bone(S, T, a, b, pole)
-        rp = Vector((0, 1, -0.4))
-        D["upperarm_" + n] = turn(el - S, pole, J["fa" + n] - J["ua" + n], rp)
-        D["forearm_" + n] = turn(hd - el, pole, J["we" + n] - J["fa" + n], rp)
-        w = D["chest"] @ body(Vector(p["rw" if n == "R" else "lw"]))
-        Dw = turn(w, hd - el, FWD, J["we" + n] - J["fa" + n])
-        D["weapon_" + n] = Dw
-        D["hand_" + n] = D["forearm_" + n].to_quaternion().slerp(Dw.to_quaternion(), 0.55).to_matrix()
-    for n, s in (("R", -1), ("L", 1)):
-        ft = Vector(p["rf" if n == "R" else "lf"])
-        S = P["hips"] + D["hips"] @ (J["th" + n] - J["hips"])
+        el, hd = reach(D, P, J, n, T, pole)
+        grip_hand(D, J, n, D["chest"] @ body(Vector(p["rw" if n == "R" else "lw"])), hd - el, 0.55)
+    ank, pole, rot = feet(p, J, c, p["hr"][0])
+    if p["legs"] > 0:  # limp legs hang from the hips instead of reaching for foot targets
+        for n, s in (("R", -1), ("L", 1)):
+            S = J["hips"] + off + D["hips"] @ (J["th" + n] - J["hips"])
+            ank[n] = ank[n].lerp(S + D["hips"] @ (body(Vector((s * 0.12, p["limp"], -0.93))) * leg), p["legs"])
+            pole[n] = pole[n].lerp(D["hips"] @ FWD, p["legs"])
+    for n in "LR":
+        D["foot_" + n] = rot[n]
+    return D, off, ank, pole, p["legs"]
+
+
+LIB = C.LIB
+SB = {k: Vector(v) for k, v in LIB.bind.items()}
+S_LEG = (SB["thigh_l"] - SB["calf_l"]).length + (SB["calf_l"] - SB["foot_l"]).length
+quat3 = lambda q: Quaternion((q[3], q[0], q[1], q[2])).to_matrix()
+
+
+def solve_library(m, J, c):
+    """Retarget one library frame: directions carry over joint by joint, distances scale by leg length."""
+    G = {k: quat3(q) for k, q in m["q"].items()}
+    leg = leg_length(J)
+    D = {"hips": G["pelvis"], "spine": G["spine_02"], "chest": G["spine_03"], "neck": G["neck_01"], "head": G["Head"]}
+    off = Vector(m["hip"]) * leg
+    for n, k in (("L", "l"), ("R", "r")):
+        D["clav_" + n] = G["clavicle_" + k]
+        thumb = Vector(LIB.thumb[k])
+        for b, sb, s0, s1, t0, t1 in (("upperarm_", "upperarm_", "upperarm_", "lowerarm_", "ua", "fa"), ("forearm_", "lowerarm_", "lowerarm_", "hand_", "fa", "we")):
+            D[b + n] = G[sb + k] @ frame(SB[s1 + k] - SB[s0 + k], FWD if b == "upperarm_" else (Vector(thumb) + FWD)) @ frame(J[t1 + n] - J[t0 + n], FWD).transposed()
+        fingers = SB["hand_" + k] - SB["lowerarm_" + k]
+        D["hand_" + n] = G["hand_" + k] @ frame(fingers, thumb) @ frame(J["we" + n] - J["fa" + n], FWD).transposed()
+        D["weapon_" + n] = G["hand_" + k] @ turn(thumb, fingers, FWD, J["we" + n] - J["fa" + n])
+    ank, pole = {}, {}
+    for n, k in (("L", "l"), ("R", "r")):
         base = J["fo" + n].copy()
         base.x *= c.get("stance", 0.7)
-        T = base + body(ft) * leg
-        pole = euler((p["hr"][0] * 0.6 + s * 8, 0, 0)) @ FWD
-        a, b = (J["th" + n] - J["sh" + n]).length, (J["sh" + n] - J["fo" + n]).length
-        if p["legs"] > 0:  # limp legs hang from the hips instead of reaching for foot targets
-            T = T.lerp(S + D["hips"] @ (body(Vector((s * 0.12, p["limp"], -0.93))) * leg), p["legs"])
-            pole = pole.lerp(D["hips"] @ FWD, p["legs"])
-        kn, an = two_bone(S, T, a, b, pole)
-        D["thigh_" + n] = turn(kn - S, pole, J["sh" + n] - J["th" + n], FWD)
-        D["shin_" + n] = turn(an - kn, pole, J["fo" + n] - J["sh" + n], FWD)
-        flat = euler((p["hr"][0] * 0.4, -p["rfp" if n == "R" else "lfp"], 0))
-        D["foot_" + n] = flat.to_quaternion().slerp(D["shin_" + n].to_quaternion(), p["legs"]).to_matrix()
-    return D, off
+        ank[n] = base + Vector(m["ank"][k]) * leg
+        pole[n] = Vector(m["knee"][k])
+        D["foot_" + n] = G["foot_" + k]
+    return D, off, ank, pole, 0.0
 
+
+def solve(p, J, c):
+    """p is a keyed pose, a library frame, or {"mix": (a, b, weight)}; "edit" holds changes layered on the result."""
+    if "mix" in p:
+        a, b, w = p["mix"]
+        if w <= 0 or w >= 1:
+            r = solve(b if w >= 1 else a, J, c)
+        else:
+            (Da, oa, ka, pa, la), (Db, ob, kb, pb, lb) = solve(a, J, c), solve(b, J, c)
+            r = ({k: Da[k].to_quaternion().slerp(Db[k].to_quaternion(), w).to_matrix() for k in Da}, oa.lerp(ob, w), {n: ka[n].lerp(kb[n], w) for n in ka}, {n: pa[n].lerp(pb[n], w) for n in pa}, la + (lb - la) * w)
+    else:
+        r = solve_library(p, J, c) if "q" in p else solve_keyed(p, J, c)
+    return edit(r, p["edit"], J, c) if p.get("edit") else r
+
+
+TREE = {"hips": UPPER, "spine": [b for b in UPPER if not b.startswith(("hips", "foot"))], "chest": [b for b in UPPER if not b.startswith(("hips", "foot", "spine"))], "neck": ["neck", "head"], "head": ["head"],
+        "armR": ["upperarm_R", "forearm_R", "hand_R", "weapon_R"], "armL": ["upperarm_L", "forearm_L", "hand_L", "weapon_L"], "foreR": ["forearm_R", "hand_R", "weapon_R"], "foreL": ["forearm_L", "hand_L", "weapon_L"],
+        "handR": ["hand_R", "weapon_R"], "handL": ["hand_L", "weapon_L"]}
+
+
+def edit(r, e, J, c):
+    """Rotations turn a joint and everything beyond it, in body axes. rw/lw point a weapon; rh/lh move a hand; feet and hip replace the footing."""
+    D, off, ank, pole, legs = r
+    D, ank, pole, leg = dict(D), dict(ank), dict(pole), leg_length(J)
+    for b, kids in TREE.items():
+        if any(e.get(b, (0, 0, 0))):
+            R = euler(e[b])
+            for k in kids:
+                D[k] = R @ D[k]
+    if "hip" in e:
+        off = off + body(Vector(e["hip"])) * leg
+    if "hipz" in e:
+        off = Vector((off.x, off.y, off.z * e["hipz"]))
+    if e.get("plant", 0) > 0:
+        w = e["plant"]
+        a, pl, rot = feet({"toes": 1, **e}, J, c, 0)
+        for n in "LR":
+            ank[n] = ank[n].lerp(a[n], w)
+            pole[n] = pole[n].lerp(pl[n], w)
+            D["foot_" + n] = D["foot_" + n].to_quaternion().slerp(rot[n].to_quaternion(), w).to_matrix()
+    if "look" in e:  # keep the eyes on the target as far as the neck allows
+        f = D["chest"] @ FWD
+        cy = math.degrees(math.atan2(f.x, -f.y))
+        h = D["head"] @ FWD
+        hy, want = math.degrees(math.atan2(h.x, -h.y)), max(cy - 78, min(cy + 78, 0))
+        if abs(cy) > 120:
+            want = cy + max(-78, min(78, want - cy))
+        d = (want - hy + 180) % 360 - 180
+        D["neck"], D["head"] = euler((d * e["look"] * 0.45, 0, 0)) @ D["neck"], euler((d * e["look"], 0, 0)) @ D["head"]
+    P = None
+    mid = (J["uaL"] + J["uaR"]) / 2
+    for n, h, w, s in (("R", "rh", "rw", -1), ("L", "lh", "lw", 1)):
+        k = e.get(h + "k", 1.0 if h in e else 0)
+        if k > 0:
+            P = joints(D, off, J)
+            el = P["ua" + n] + D["upperarm_" + n] @ (J["fa" + n] - J["ua" + n])
+            now = el + D["forearm_" + n] @ (J["we" + n] - J["fa" + n])
+            A = (J["ua" + n] - J["fa" + n]).length + (J["fa" + n] - J["we" + n]).length
+            T = P["chest"] + D["chest"] @ (mid - J["chest"] + body(Vector(e[h])) * A)
+            rel = D["forearm_" + n].transposed() @ D["hand_" + n]
+            wrel = D["forearm_" + n].transposed() @ D["weapon_" + n]
+            elb = e.get("elb", (0.45, -0.55, -0.7))
+            reach(D, P, J, n, now.lerp(T, k), ((el - P["ua" + n]) * (1 - k) + D["chest"] @ body(Vector((s * elb[0], elb[1], elb[2]))) * k))
+            D["hand_" + n], D["weapon_" + n] = D["forearm_" + n] @ rel, D["forearm_" + n] @ wrel
+        k = e.get(w + "k", 1.0 if w in e else 0)
+        if k > 0:
+            q = D["weapon_" + n].to_quaternion()
+            f = D["forearm_" + n] @ (J["we" + n] - J["fa" + n])
+            frm = D["chest"] if not e.get("world") else euler((0, 0, 0))
+            Dw = turn(frm @ body(Vector(e[w])), f, FWD, J["we" + n] - J["fa" + n]).to_quaternion()
+            nq = q.slerp(Dw, k)
+            D["weapon_" + n] = nq.to_matrix()
+            D["hand_" + n] = D["forearm_" + n].to_quaternion().slerp(nq, e.get("wrist", 0.7)).to_matrix()
+    if e.get("grip", 0) > 0:  # the free hand joins the other on the hilt or shaft
+        P = joints(D, off, J)
+        el = P["uaR"] + D["upperarm_R"] @ (J["faR"] - J["uaR"])
+        hd = el + D["forearm_R"] @ (J["weR"] - J["faR"])
+        A = (J["uaL"] - J["faL"]).length + (J["faL"] - J["weL"]).length
+        blade = D["weapon_R"] @ FWD
+        elL = P["uaL"] + D["upperarm_L"] @ (J["faL"] - J["uaL"])
+        now = elL + D["forearm_L"] @ (J["weL"] - J["faL"])
+        el, hd = reach(D, P, J, "L", now.lerp(hd + blade * e.get("gripo", -0.12) * A, e["grip"]), D["chest"] @ body(Vector((0.7, -0.2, -0.7))))
+        grip_hand(D, J, "L", blade, hd - el, 0.55 * e["grip"] + 0.1)
+    return D, off, ank, pole, legs
+
+
+def pose_humanoid(p, J, c):
+    D, off, ank, pole, legs = solve(p, J, c)
+    D = dict(D)
+    for n in "LR":
+        S = J["hips"] + off + D["hips"] @ (J["th" + n] - J["hips"])
+        kn, an = two_bone(S, ank[n], (J["th" + n] - J["sh" + n]).length, (J["sh" + n] - J["fo" + n]).length, pole[n])
+        D["thigh_" + n] = turn(kn - S, pole[n], J["sh" + n] - J["th" + n], FWD)
+        D["shin_" + n] = turn(an - kn, pole[n], J["fo" + n] - J["sh" + n], FWD)
+        D["foot_" + n] = D["foot_" + n].to_quaternion().slerp(D["shin_" + n].to_quaternion(), legs).to_matrix()
+    return D, off
 
 def fit_quad(o, c):
     v = coords(o)
@@ -429,7 +614,7 @@ KINDS = {"humanoid": (fit_humanoid, HUMAN, pose_humanoid), "quad": (fit_quad, QU
 
 
 # ---------------------------------------------------------------- animation
-def animate(arm, bones, J, c, pose, clip_names):
+def animate(id_, arm, bones, J, c, pose, clip_names):
     arm.animation_data_create()
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
@@ -437,7 +622,7 @@ def animate(arm, bones, J, c, pose, clip_names):
     inv = {k: m.transposed() for k, m in rest.items()}
     meta = {}
     for name in clip_names:
-        fn, kw = C.resolve(name, c)
+        fn, kw = C.resolve(id_, name, c)
         dur, sample, extra = fn(**kw)
         n = max(2, round(dur * FPS))
         act = bpy.data.actions.new(name)
@@ -468,6 +653,8 @@ def animate(arm, bones, J, c, pose, clip_names):
                 fc.keyframe_points.foreach_set("co", np.stack([np.arange(n + 1, dtype=np.float32), arr[:, i]], 1).ravel())
                 fc.update()
         meta[name] = {"dur": round(n / FPS, 4), **extra}
+        if "travel" in extra:
+            meta[name]["speed"] = round(meta[name].pop("travel") * leg_length(J) / (n / FPS), 3)
         if "stride" in extra:
             leg = c["height"] if c["kind"] != "humanoid" else (J["thL"] - J["shL"]).length + (J["shL"] - J["foL"]).length
             meta[name]["speed"] = round(extra.pop("stride") * leg / (n / FPS), 3)
@@ -530,8 +717,8 @@ for id_, c in CFG.items():
         skin(o, arm, bones, J, c)
     if "weapon" in c:
         attach_weapon(o, arm, c["weapon"], J)
-    names = C.HERO if c["clips"] == "hero" else list(c["clips"])
-    META[id_] = {"height": c["height"], "clips": animate(arm, bones, J, c, pose, names)}
+    names = C.names(id_, c)
+    META[id_] = {"height": c["height"], "clips": animate(id_, arm, bones, J, c, pose, names)}
     arm.animation_data.action = None
     for pb in arm.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)

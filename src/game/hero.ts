@@ -1,38 +1,55 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { Assets, ClipMeta } from '../engine/assets';
+import type { Assets } from '../engine/assets';
 import { WEAPONS, type WeaponType } from '../data/items';
 import { RARITY_COLOR, type ClassId, type Rarity } from './types';
 
-const LOWER = /^(hips|thigh|shin|foot)/;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const UP = new THREE.Vector3(0, 1, 0);
 
-interface Playing { act: THREE.AnimationAction; low: THREE.AnimationAction; name: string; rate: number }
+/** Every bone's rotation, then the hip position. */
+type Pose = Float32Array;
+/** Where the blade has been during one swing. Each sample: progress through the cut (0 to 1), base xyz, tip xyz, and the fighter's x and z. */
+export interface Cut { at: number[][]; live: boolean }
+interface Clip { name: string; dur: number; loop: boolean; hit: number; end?: number; swing?: [number, number]; speed: number; tracks: { at: number; n: number; f: THREE.Interpolant }[] }
+interface Playing { c: Clip; t: number; rate: number }
+
+// Moves that own the legs even while running.
+const FULL = /^(dodge|leap|death|dash|spin|kick|slam|meditate)$/;
+const LEGS = /^(thigh|shin|foot)/;
+const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v0 = new THREE.Vector3();
+const yawOf = (q: THREE.Quaternion) => { v0.set(0, 0, 1).applyQuaternion(q); return Math.atan2(v0.x, v0.z); };
+/** Eases to a limit instead of stopping dead at it. */
+const soft = (a: number, lim: number) => lim * Math.tanh(a / lim);
 
 /** The player's model: layered locomotion and attacks, weapon attachment, facing. */
 export class Hero {
   root = new THREE.Group();
   yaw = 0;
-  tipL = new THREE.Vector3(); tip = new THREE.Vector3(); base = new THREE.Vector3();
-  private mixer: THREE.AnimationMixer;
-  private meta: ClipMeta;
-  private clips = new Map<string, { up: THREE.AnimationAction; low: THREE.AnimationAction }>();
+  tip = new THREE.Vector3(); base = new THREE.Vector3(); tipL = new THREE.Vector3(); baseL = new THREE.Vector3();
+  private clips = new Map<string, Clip>();
+  private lead: 'L' | 'R' = 'R';
+  private cutting: Cut | null = null;
+  private from = new THREE.Vector3();
   private bones: Record<string, THREE.Object3D> = {};
-  private loco: { name: string; w: number }[] = [];
+  private order: THREE.Object3D[] = [];
+  private legs: number[] = [];
+  private iHips = 0; private iSpine = 0;
+  private restSpine = new THREE.Quaternion();
+  private rest: Pose; private pose: Pose; private out: Pose; private gap: Pose; private bufs: Pose[];
+  private gapT = 0; private gapD = 0.12; private ease = 0;
   private action: Playing | null = null;
-  private fading: Playing[] = [];
+  private idleT = 0; private runT = 0; private run = 0;
   private hipYaw = 0;
   private stance = 'one';
   private weapons: THREE.Object3D[] = [];
   private weaponLen = 1;
   private mats: THREE.MeshStandardMaterial[] = [];
-  private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private up = new THREE.Vector3(0, 1, 0);
   flash = 0;
   ghost = 0;
 
   constructor(private assets: Assets, public cls: ClassId, tint?: number) {
-    const id = 'hero_' + cls, src = assets.models[id];
-    this.meta = assets.clips[id].clips;
+    const id = 'hero_' + cls, src = assets.models[id], meta = assets.clips[id].clips;
     const body = clone(src.scene);
     this.root.add(body);
     body.traverse((o) => {
@@ -50,24 +67,36 @@ export class Hero {
         m.material = mat;
         this.mats.push(mat);
       }
-      if ((o as THREE.Bone).isBone) this.bones[o.name] = o;
+      if ((o as THREE.Bone).isBone) { this.bones[o.name] = o; this.order.push(o); }
     });
-    this.mixer = new THREE.AnimationMixer(body);
+    const n = this.order.length * 4 + 3, index = new Map(this.order.map((o, i) => [o.name, i]));
+    this.iHips = index.get('hips')! * 4; this.iSpine = index.get('spine')! * 4;
+    this.order.forEach((o, i) => { if (/^thigh/.test(o.name)) this.legs.push(i * 4); });
+    [this.rest, this.pose, this.out, this.gap, ...this.bufs] = Array.from({ length: 7 }, () => new Float32Array(n)) as [Pose, Pose, Pose, Pose, ...Pose[]];
+    this.order.forEach((o, i) => o.quaternion.toArray(this.rest, i * 4));
+    this.bones.hips.position.toArray(this.rest, n - 3);
+    this.restSpine.copy(this.bones.hips.quaternion).multiply(this.bones.spine.quaternion).invert();
     for (const c of src.animations) {
-      const split = (low: boolean) => new THREE.AnimationClip(c.name + (low ? '_low' : '_up'), c.duration, c.tracks.filter((t) => LOWER.test(t.name) === low));
-      const mk = (low: boolean) => {
-        const a = this.mixer.clipAction(split(low));
-        if (!this.meta[c.name]?.loop) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
-        a.setEffectiveWeight(0);
-        return a;
-      };
-      this.clips.set(c.name, { up: mk(false), low: mk(true) });
+      const m = meta[c.name];
+      if (!m) continue;
+      this.clips.set(c.name, { name: c.name, dur: m.dur, loop: !!m.loop, hit: m.hit ?? 0.4, end: m.end, swing: m.swing, speed: m.speed ?? 5, tracks: c.tracks.flatMap((t) => {
+        const [bone, what] = t.name.split('.'), i = index.get(bone), pos = what === 'position';
+        return i === undefined || what === 'scale' || (pos && bone !== 'hips') ? [] : [{ at: pos ? n - 3 : i * 4, n: pos ? 3 : 4, f: (t as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant() }];
+      }) });
     }
-    for (const n of ['idle_one', 'idle_two', 'idle_bow', 'run_one', 'run_two', 'run_bow']) {
-      const c = this.clips.get(n)!;
-      c.up.play(); c.low.play();
-      this.loco.push({ name: n, w: n === 'idle_one' ? 1 : 0 });
-    }
+    this.out.set(this.rest);
+  }
+
+  private sample(c: Clip, t: number, to: Pose) {
+    const s = c.loop ? (t % c.dur + c.dur) % c.dur : Math.min(t, c.dur - 1e-4);
+    to.set(this.rest);
+    for (const k of c.tracks) { const v = k.f.evaluate(s); for (let i = 0; i < k.n; i++) to[k.at + i] = v[i]; }
+    return to;
+  }
+  private blend(a: Pose, b: Pose, w: number) {
+    if (w <= 0) return;
+    for (let i = 0; i < a.length - 3; i += 4) THREE.Quaternion.slerpFlat(a as never, i, a as never, i, b as never, i, w);
+    for (let i = a.length - 3; i < a.length; i++) a[i] += (b[i] - a[i]) * w;
   }
 
   equip(type: WeaponType, rarity: Rarity) {
@@ -90,77 +119,125 @@ export class Hero {
   }
 
   /** Starts an action clip stretched to `time` seconds. Returns the fraction at which it lands. */
-  play(name: string, time: number): number {
+  play(name: string, time: number, ease = 0.09): number {
+    if (this.cutting) this.cutting.live = false;
     const c = this.clips.get(name);
     if (!c) return 0;
-    const loop = !!this.meta[name].loop;
-    if (this.action?.name === name && loop) { this.action.rate = this.meta[name].dur / time; return 0; }
-    if (this.action) this.fading.push(this.action);
-    this.fading = this.fading.filter((f) => f.act !== c.up);
-    for (const a of [c.up, c.low]) { a.reset(); a.play(); }
-    this.action = { act: c.up, low: c.low, name, rate: this.meta[name].dur / Math.max(0.05, time) };
-    return this.meta[name].hit ?? 0.4;
+    const rate = c.dur / Math.max(0.05, time);
+    if (this.action?.c === c && c.loop) { this.action.rate = rate; return 0; }
+    this.action = { c, t: 0, rate };
+    this.ease = ease;
+    return c.hit;
   }
-  stop() { if (this.action) { this.fading.push(this.action); this.action = null; } }
-  get acting() { return this.action?.name ?? null; }
-  duration(name: string) { return this.meta[name]?.dur ?? 0.5; }
+  /** Plays an attack so the next one can follow after `period` seconds; the rest of the clip is recovery. Returns the seconds until it lands and until the blade starts to cut. */
+  strike(name: string, period: number): { hit: number; from: number } {
+    this.lead = /_b$/.test(name) ? 'L' : 'R'; // two-handed fighters alternate
+    const c = this.clips.get(name);
+    if (!c) return { hit: period * 0.4, from: period * 0.4 };
+    // Slow attacks keep a quick blow and wait at the end instead of swinging in slow motion.
+    const time = c.end ? Math.min(period, c.end * c.dur * 1.25) / c.end : Math.min(period * 1.12, 0.75);
+    this.play(name, time);
+    return { hit: c.hit * time, from: (c.swing?.[0] ?? c.hit) * time };
+  }
+  stop() { if (this.action) { this.action = null; this.ease = 0.2; } }
+  get acting() { return this.action?.c.name ?? null; }
+  /** The path the current attack's blade is about to take. Call right after starting it; it fills in as the swing plays. */
+  cut(): Cut | null { return (this.cutting = this.action?.c.swing ? { at: [], live: true } : null); }
 
   update(dt: number, vx: number, vz: number, face: number, turnRate = 16) {
+    // A cut crosses the screen in a few frames, so step through it finely enough to know where the blade really went.
+    const a = this.action, s = a?.c.swing, u = (t: number) => (a && s ? (t / a.c.dur - s[0]) / (s[1] - s[0]) : -1), to = this.root.position.clone();
+    const n = this.cutting?.live && a && s && u(a.t + dt * a.rate) > 0 && u(a.t) < 1 ? Math.min(12, Math.max(1, Math.ceil((u(a.t + dt * a.rate) - u(a.t)) * 44))) : 1;
+    for (let i = 1; i <= n; i++) {
+      this.root.position.lerpVectors(this.from, to, i / n);
+      if (n === 1) this.root.position.copy(to);
+      this.step(dt / n, vx, vz, face, turnRate);
+      this.root.updateMatrixWorld(true);
+      this.blades();
+      const c = this.cutting;
+      if (!c?.live) continue;
+      const k = this.action === a ? u(a!.t) : 2;
+      if (k >= 0 && k <= 1.02) {
+        const w = this.weapons[1] && this.lead === 'L' ? [this.baseL, this.tipL] : [this.base, this.tip], q = [Math.min(1, k), ...w[0].toArray(), ...w[1].toArray(), this.root.position.x, this.root.position.z], last = c.at.length - 1;
+        // Hit-stop crawls through many frames; keep the samples apart and move the newest.
+        if (last > 0 && k - c.at[last - 1][0] < 0.015) c.at[last] = q; else c.at.push(q);
+      }
+      if (k > 1) c.live = false;
+    }
+    this.from.copy(to);
+    this.shade(dt);
+  }
+
+  private step(dt: number, vx: number, vz: number, face: number, turnRate: number) {
     this.yaw += wrap(face - this.yaw) * (1 - Math.exp(-dt * turnRate));
     this.root.rotation.y = this.yaw;
-    const speed = Math.hypot(vx, vz), run = Math.min(1, speed / 2.5), k = 1 - Math.exp(-dt * 14);
+    const speed = Math.hypot(vx, vz), k = 1 - Math.exp(-dt * 14), P = this.pose, N = P.length - 3, H = this.iHips, S = this.iSpine;
+    this.run += (Math.min(1, speed / 2.5) - this.run) * k;
 
     // Legs follow the direction of travel while the torso keeps facing the target.
     let rel = speed > 0.4 ? wrap(Math.atan2(vx, vz) - this.yaw) : 0, back = 1;
     if (Math.abs(rel) > 1.75) { rel = wrap(rel + Math.PI); back = -1; }
     this.hipYaw += wrap(rel - this.hipYaw) * k;
+    const idle = this.clips.get('idle_' + this.stance)!, run = this.clips.get('run_' + this.stance)!;
+    this.idleT += dt; this.runT += dt * (Math.max(2.5, speed) / run.speed) * back;
+    this.sample(idle, this.idleT, P);
+    if (this.run > 0.001) this.blend(P, this.sample(run, this.runT, this.bufs[0]), this.run);
+    const torso = q0.fromArray(P, H).multiply(q1.fromArray(P, S));
+    let legs = this.hipYaw, hipTurn = this.hipYaw;
 
     const a = this.action;
-    let actW = 0, lowW = 0;
     if (a) {
-      const fin = !a.act.isRunning() && !this.meta[a.name].loop;
-      a.act.setEffectiveTimeScale(a.rate); a.low.setEffectiveTimeScale(a.rate);
-      if (fin) this.stop();
-      const w = Math.min(1, a.act.getEffectiveWeight() + dt * 18);
-      a.act.setEffectiveWeight(w);
-      const full = /^(dodge|leap|death|dash|spin|kick|slam|meditate)$/.test(a.name);
-      a.low.setEffectiveWeight(w * (full ? 1 : 1 - run));
-      actW = w; lowW = a.low.getEffectiveWeight();
+      a.t += dt * a.rate;
+      if (!a.c.loop && a.t >= a.c.dur && a.c.name !== 'death') this.stop();
+      const A = this.sample(a.c, a.t, this.bufs[1]), low = FULL.test(a.c.name) ? 1 : 1 - this.run;
+      torso.fromArray(A, H).multiply(q1.fromArray(A, S));
+      // On the move the pelvis still turns into the blow, over legs that keep running.
+      hipTurn = this.hipYaw * (1 - low) + soft(yawOf(q1.fromArray(A, H).multiply(q2.fromArray(this.rest, H).invert())), 0.6) * (1 - low);
+      legs = this.hipYaw * (1 - low);
+      const dip = (A[N + 1] - this.rest[N + 1]) * 0.45 * (1 - low);
+      this.order.forEach((o, i) => { const lower = i * 4 === H || LEGS.test(o.name); const w = lower ? low : 1; if (w > 0) THREE.Quaternion.slerpFlat(P as never, i * 4, P as never, i * 4, A as never, i * 4, w); });
+      for (let i = 0; i < 3; i++) P[N + i] += (A[N + i] - P[N + i]) * low;
+      P[N + 1] += dip;
     }
-    for (let i = this.fading.length - 1; i >= 0; i--) {
-      const f = this.fading[i], w = f.act.getEffectiveWeight() - dt * 9;
-      if (w <= 0 || f.act === a?.act) { if (f.act !== a?.act) { f.act.stop(); f.low.stop(); } this.fading.splice(i, 1); continue; }
-      f.act.setEffectiveWeight(w); f.low.setEffectiveWeight(Math.min(w, f.low.getEffectiveWeight()));
-      actW = Math.min(1, actW + w); lowW = Math.min(1, lowW + f.low.getEffectiveWeight());
-    }
-    for (const l of this.loco) {
-      const want = l.name === `run_${this.stance}` ? run : l.name === `idle_${this.stance}` ? 1 - run : 0;
-      l.w += (want - l.w) * k;
-      const c = this.clips.get(l.name)!, sp = l.name.startsWith('run') ? (Math.max(2.5, speed) / (this.meta[l.name].speed ?? 5)) * back : 1;
-      c.up.setEffectiveWeight(l.w * (1 - actW)); c.low.setEffectiveWeight(l.w * (1 - lowW));
-      c.up.setEffectiveTimeScale(sp); c.low.setEffectiveTimeScale(sp);
-    }
-    this.mixer.update(dt);
+    // Turn the pelvis, give the legs back their heading, then set the spine so the torso ends up exactly where the move wants it, within what a back can twist.
+    const hips = q1.fromArray(P, H), before = q3.copy(hips);
+    hips.premultiply(q2.setFromAxisAngle(UP, hipTurn));
+    if (hipTurn !== legs) { const back2 = hips.clone().invert().multiply(q2.setFromAxisAngle(UP, legs)).multiply(before); for (const i of this.legs) q2.fromArray(P, i).premultiply(back2).toArray(P, i); }
+    hips.toArray(P, H);
+    const twist = wrap(yawOf(q2.copy(torso).multiply(this.restSpine)) - yawOf(q3.copy(hips).multiply(new THREE.Quaternion().fromArray(this.rest, H).invert())));
+    const loose = a && (FULL.test(a.c.name) || this.run < 0.02) ? 0 : 1;
+    if (loose && Math.abs(twist) > 0.6) torso.premultiply(q2.setFromAxisAngle(UP, (Math.sign(twist) * (0.6 + soft(Math.abs(twist) - 0.6, 0.65)) - twist) * (a ? this.run : 1)));
+    hips.invert().multiply(torso).toArray(P, S);
 
-    const hips = this.bones.hips, spine = this.bones.spine, twist = this.hipYaw * (1 - lowW);
-    if (Math.abs(twist) > 0.01) {
-      const old = this.q2.copy(hips.quaternion);
-      hips.quaternion.premultiply(this.q.setFromAxisAngle(this.up, twist));
-      // spine' = hips'^-1 * hips * spine keeps the torso where it was.
-      spine.quaternion.premultiply(this.q.copy(hips.quaternion).invert().multiply(old));
+    // When the source changes, carry the difference over and let it die away: no pops, and the new move starts at full speed.
+    if (this.ease) {
+      for (let i = 0; i < N; i += 4) { q2.fromArray(this.out, i).multiply(q3.fromArray(P, i).invert()); if (q2.w < 0) q2.set(-q2.x, -q2.y, -q2.z, -q2.w); q2.toArray(this.gap, i); }
+      for (let i = N; i < N + 3; i++) this.gap[i] = this.out[i] - P[i];
+      // A bigger change of stance takes longer to settle.
+      const far = 2 * Math.acos(Math.min(1, Math.abs(q3.fromArray(this.out, H).multiply(q2.fromArray(this.out, S)).dot(q1.fromArray(P, H).multiply(q2.fromArray(P, S))))));
+      this.gapT = 0; this.gapD = Math.max(this.ease, Math.min(0.22, far * 0.1)); this.ease = 0;
     }
+    this.gapT += dt;
+    const g = Math.max(0, 1 - this.gapT / this.gapD), left = g * g * (3 - 2 * g);
+    if (left > 0) {
+      for (let i = 0; i < N; i += 4) q2.identity().slerp(q3.fromArray(this.gap, i), left).multiply(q3.fromArray(P, i)).toArray(P, i);
+      for (let i = N; i < N + 3; i++) P[i] += this.gap[i] * left;
+    }
+    this.out.set(P);
+    this.order.forEach((o, i) => o.quaternion.fromArray(P, i * 4));
+    this.bones.hips.position.fromArray(P, N);
+  }
+  private blades() {
+    this.weapons.forEach((w, i) => { (i ? this.tipL : this.tip).set(0, this.weaponLen, 0).applyMatrix4(w.matrixWorld); (i ? this.baseL : this.base).set(0, this.weaponLen * 0.35, 0).applyMatrix4(w.matrixWorld); });
+  }
+  private shade(dt: number) {
     this.flash = Math.max(0, this.flash - dt * 7);
     for (const m of this.mats) {
       if (!m.transparent || this.ghost > 0) m.emissive.setRGB(this.flash * 1.1, this.flash * 0.25, this.flash * 0.2);
       const o = this.ghost > 0 ? 0.35 : 1;
       if (m.map && m.opacity !== o) { m.transparent = o < 1; m.opacity = o; m.needsUpdate = true; }
     }
-    this.root.updateMatrixWorld(true);
-    const w = this.weapons[0];
-    if (w) { this.tip.set(0, this.weaponLen, 0).applyMatrix4(w.matrixWorld); this.base.set(0, this.weaponLen * 0.35, 0).applyMatrix4(w.matrixWorld); }
-    const w2 = this.weapons[1];
-    if (w2) this.tipL.set(0, this.weaponLen, 0).applyMatrix4(w2.matrixWorld);
   }
 
-  dispose() { this.mixer.stopAllAction(); this.root.removeFromParent(); for (const m of this.mats) m.dispose(); }
+  dispose() { this.root.removeFromParent(); for (const m of this.mats) m.dispose(); }
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const BASE = import.meta.env.BASE_URL;
-export type ClipMeta = Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>;
+export type ClipMeta = Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number; end?: number; swing?: [number, number] }>;
 export interface PropMeta { height?: number; hx?: number; hz?: number; top?: number; bottom?: number }
 
 export const ENEMY_MODELS = ['en_shambler', 'en_skeleton', 'en_ghoul', 'en_cultist', 'en_brute', 'en_bloater', 'en_knight', 'en_wraith', 'en_hound', 'en_crawler', 'ally_wolf', 'boss_warden', 'boss_brine', 'boss_king'];

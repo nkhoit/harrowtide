@@ -20,7 +20,7 @@ export interface WeaponBase {
 }
 
 export const WEAPONS: Record<WeaponType, WeaponBase> = {
-  sword: { name: 'Sword', classes: ['warrior', 'thief'], dmg: 13, aps: 1.6, crit: 6, pattern: 'arc', range: 2.9, arc: 1.1, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'right', anims: ['slash_a', 'slash_b'], weight: 0.45, how: 'Quick alternating slashes' },
+  sword: { name: 'Sword', classes: ['warrior', 'thief'], dmg: 13, aps: 1.6, crit: 6, pattern: 'arc', range: 2.9, arc: 1.1, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'right', anims: ['slash_a', 'slash_b', 'slash_c'], weight: 0.45, how: 'Quick alternating slashes' },
   axe: { name: 'Greataxe', classes: ['warrior'], dmg: 21, aps: 1.1, crit: 6, pattern: 'arc', range: 3.4, arc: 1.5, elem: 'phys', tags: ['melee', 'phys'], stance: 'two', hold: 'right', anims: ['heavy_a', 'heavy_b'], weight: 0.75, how: 'Slow, wide cleaves' },
   hammer: { name: 'Warhammer', classes: ['warrior'], dmg: 28, aps: 0.9, crit: 5, pattern: 'slam', range: 2.4, arc: 2.5, elem: 'phys', tags: ['melee', 'area', 'phys'], stance: 'two', hold: 'right', anims: ['slam'], weight: 1, how: 'Ground slams that stagger' },
   staff: { name: 'Staff', classes: ['wizard'], dmg: 16, aps: 1.15, crit: 6, pattern: 'bolt', range: 14, arc: 1.7, elem: 'fire', tags: ['projectile', 'area', 'spell', 'fire'], stance: 'one', hold: 'right', anims: ['cast_a'], weight: 0.5, how: 'Bolts that explode' },

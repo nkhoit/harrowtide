@@ -15,6 +15,7 @@ import { Field } from './field';
 import { Horde, type Enemy } from './horde';
 import { Hotbar, rollOffers, xpForLevel, type Offer } from './levelup';
 import { relicMods, rollWeapon, weaponMods, type Weapon } from './loot';
+import type { Cut } from './hero';
 import { GameMap } from './map';
 import { Player } from './player';
 import { addMods, makeRng, ZERO, type Ailment, type ClassId, type Elem, type Mods, type Rng, type Stats } from './types';
@@ -65,6 +66,7 @@ export class Game {
   private stopT = 0; private stopBudget = 0.11; private slowT = 0; private slowK = 1;
   private nail = 0; private drum = 0; private drumT = 0; private beamSet: { n: number; w: number; until: number; shapes: FxShape[] } = { n: 0, w: 1, until: 0, shapes: [] };
   private hitBatch = 0;
+  private cuts: { cut: Cut; aim: number; range: number; half: number; spec: HitSpec; o: HitOpts; done: Set<number>; i: number; a: number; lo: number; hi: number }[] = [];
 
   constructor(public view: View, public assets: Assets, public audio: Audio, shared: { fx: Fx; crowds: Record<string, Crowd> }, public cls: ClassId, public ui: GameUi, seed = (R() * 2 ** 31) | 0) {
     this.rng = makeRng(seed);
@@ -125,11 +127,12 @@ export class Game {
     if (this.stopT > 0) { this.stopT -= real; dt *= 0.05; }
     if (this.slowT > 0) { this.slowT -= real; dt *= this.slowK; }
     this.time += dt;
-    this.hitBatch = 0;
+    if (!this.cuts.length) this.hitBatch = 0; // one swing shares its brightness among everyone it hits
     for (const [k, b] of this.buffs) if ((b.t -= dt) <= 0) this.buffs.delete(k);
     if ((this.drumT -= dt) <= 0) this.drum = 0;
     this.refreshStats();
     this.p.update(dt, real);
+    this.updateCuts();
     this.horde.update(dt);
     this.arms.update(dt);
     this.updateBeams();
@@ -181,7 +184,7 @@ export class Game {
       if (e.freeze > 0 || h.elem === 'cold') this.fx.burst(e.x, y, e.z, { n: 3 + weight * 5, tile: [T.SHARD, T.CHIP], col: [0.7, 1.5, 2.3], dir: Math.atan2(dx, dz), cone: 0.8, speed: [3, 9], up: [1, 4], size: [0.12, 0.3], life: [0.25, 0.5], grav: 14 });
       if (e.def.mat === 'plate' || e.def.mat === 'bone') this.fx.sparks(e.x, y, e.z, Math.atan2(dx, dz), 3 + weight * 9, e.def.mat === 'plate' ? COL.gold : COL.bone);
       if (e.def.mat === 'flesh' && !e.def.ghost) this.fx.blood(e.x, y, e.z, Math.atan2(dx, dz), 0.15 + weight * 0.9 + (res.crit ? 0.5 : 0));
-      this.fx.hit(e.x - dx * e.r * 0.6, y, e.z - dz * e.r * 0.6, 0.8 + weight * 1.2 + (res.crit ? 0.9 : 0), COL[h.elem], 1 / (1 + this.hitBatch * 0.45));
+      this.fx.hit(e.x - dx * e.r * 0.6, y, e.z - dz * e.r * 0.6, (0.8 + weight * 1.2 + (res.crit ? 0.9 : 0)) * (this.cuts.length ? 0.72 : 1), COL[h.elem], (this.cuts.length ? 0.7 : 1) / (1 + this.hitBatch * 0.45));
       this.sfx(e.def.mat === 'plate' ? 'clang' : e.def.mat === 'bone' ? 'bone' : 'flesh', 0.34 + weight * 0.45, 1.15 - weight * 0.3 + R() * 0.2, e.x);
       if (res.crit) { this.sfx('crit', 0.4, 0.95 + R() * 0.15, e.x); this.view.shake(0.04 + weight * 0.12, dx * 0.4, dz * 0.4); }
       if (this.hitBatch++ < 6) { this.stop(0.006 + weight * 0.034 + (res.crit ? 0.012 : 0)); this.view.shake(weight * 0.045, dx * 0.5, dz * 0.5); }
@@ -225,6 +228,30 @@ export class Game {
     }
     if (n) this.view.shake((0.03 + (o.weight ?? 0.2) * 0.12) * Math.min(1.8, 0.8 + n * 0.12), Math.sin(aim) * 0.4, Math.cos(aim) * 0.4);
     return n;
+  }
+  /** A melee swing whose blow reaches each enemy as the blade does, and shoves it the way the blade travels. Whoever is left when the swing ends is struck then. */
+  reap(cut: Cut, aim: number, range: number, half: number, spec: HitSpec, o: HitOpts = {}) { this.cuts.push({ cut, aim, range, half, spec, o, done: new Set(), i: 0, a: 0, lo: 0, hi: 0 }); }
+  private updateCuts() {
+    const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)), { x, z } = this.p;
+    for (const c of this.cuts) {
+      let turn = 0, n = 0;
+      for (let i = Math.max(0, c.i - 1); i < c.cut.at.length; i++) {
+        const s = c.cut.at[i], a = wrap(Math.atan2(s[4] - s[7], s[6] - s[8]) - c.aim);
+        if (i === 0) c.a = c.lo = c.hi = a; else { turn = wrap(a - c.a); c.a += turn; c.lo = Math.min(c.lo, c.a); c.hi = Math.max(c.hi, c.a); }
+      }
+      c.i = c.cut.at.length;
+      for (const e of this.horde.near(x, z, c.range, [])) {
+        if (c.done.has(e.id)) continue;
+        const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - c.aim), wide = Math.asin(Math.min(1, e.r / Math.max(0.01, d)));
+        if (c.half < Math.PI && d > e.r + 0.5 && Math.abs(a) > c.half + wide) continue;
+        if (c.cut.live && (!c.i || ![a, a + Math.PI * 2, a - Math.PI * 2].some((q) => q > c.lo - wide * 0.4 && q < c.hi + wide * 0.4))) continue;
+        c.done.add(e.id); n++;
+        const s = Math.sign(turn) * d * 0.55;
+        this.strike(e, c.spec, { ...c.o, dx: dx + Math.sin(c.aim) * d * 0.4 + (dz / (d || 1)) * s, dz: dz + Math.cos(c.aim) * d * 0.4 - (dx / (d || 1)) * s });
+      }
+      if (n) this.view.shake((0.025 + (c.o.weight ?? 0.2) * 0.1) * Math.min(1.5, 0.75 + n * 0.12), Math.sin(c.aim) * 0.4, Math.cos(c.aim) * 0.4);
+    }
+    this.cuts = this.cuts.filter((c) => c.cut.live);
   }
   line(aim: number, len: number, w: number): Enemy[] {
     const { x, z } = this.p, sx = Math.sin(aim), cz = Math.cos(aim);

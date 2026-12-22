@@ -84,7 +84,7 @@ export class Crowd {
           float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
           totalEmissiveRadiance += vTint.rgb * (.16 + rim * 1.7) + (diffuseColor.rgb * 1.3 + .015) * vec3(.7, .95, 1.1) * rim * .8 + vec3(.2, .5, .8) * rim * vState.y;
           if (vTint.a > 0.) totalEmissiveRadiance += vTint.rgb * 6. * smoothstep(vTint.a + .12, vTint.a, dn);
-          totalEmissiveRadiance += vec3(1., .9, .8) * vState.x * (.55 + lum * 1.4);`);
+          totalEmissiveRadiance += vec3(1., .9, .8) * vState.x * (.3 + lum * 1.25);`);
     };
     for (const skin_ of skins) {
       const g = new THREE.BufferGeometry(), from = skin_.geometry, old = skin_.material as THREE.MeshStandardMaterial;
