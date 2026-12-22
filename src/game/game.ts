@@ -35,7 +35,7 @@ export interface GameUi {
 
 export const CLASS_INFO: Record<ClassId, { name: string; blurb: string; trait: string; base: Mods; start: string; hp: number; speed: number }> = {
   warrior: { name: 'Warrior', blurb: 'Breaks the line, then the ground under it. Slow, heavy, hard to kill.', trait: '+25% life, +25 armour', base: { life: 25, armour: 25 }, start: 'reave', hp: 130, speed: 5.9 },
-  wizard: { name: 'Wizard', blurb: 'Fire, frost and lightning, thrown from a safe distance that never stays safe.', trait: '+20% area, +10% cooldown recovery, +60% pickup radius', base: { aoe: 20, cdr: 10, pickup: 60 }, start: 'pyre', hp: 105, speed: 5.9 },
+  wizard: { name: 'Wizard', blurb: 'Fire, frost and lightning, thrown from a safe distance that never stays safe.', trait: '+20% area, +10% cooldown recovery, +60% pickup radius', base: { aoe: 20, cdr: 10, pickup: 60 }, start: 'pyre', hp: 112, speed: 5.9 },
   monk: { name: 'Monk', blurb: 'Never still. Dashes in, strikes twenty times, is gone.', trait: '+12% attack speed, +8% movement, +15 armour', base: { aspd: 12, move: 8, armour: 15 }, start: 'fists', hp: 125, speed: 6.1 },
   hunter: { name: 'Hunter', blurb: 'Arrows, traps and wolves. Everything dies walking toward her.', trait: 'Projectiles pierce one more, +25% critical damage, +60% pickup radius', base: { pierce: 1, critMult: 25, pickup: 60 }, start: 'volley', hp: 108, speed: 6.1 },
   thief: { name: 'Thief', blurb: 'Knives, venom and shadows. Fragile, until nothing is left to hit her.', trait: '+8% critical chance, +10% movement, 1 life per kill', base: { crit: 8, move: 10, onKill: 1 }, start: 'knives', hp: 115, speed: 6.2 },
@@ -249,6 +249,7 @@ export class Game {
 
   // ---------------------------------------------------------------- ailments
   afflict(e: Enemy, k: Ailment, hit: number) {
+    if (!e.alive) return; // a corpse that freezes would go back to walking
     const s = this.s, dot = 1 + s.ailment / 100;
     switch (k) {
       case 'bleed': e.bleed = Math.max(e.bleedT > 0 ? e.bleed : 0, hit * 0.26 * dot * (1 + s.phys / 200)); e.bleedT = 4; break;
@@ -258,7 +259,7 @@ export class Game {
       case 'shock': e.shock = 0.25; e.shockT = 4; break;
     }
   }
-  freeze(e: Enemy, t: number) { if (e.boss) return; if (e.freeze <= 0) this.sfx('freeze', 0.3, 1 + R() * 0.3, e.x); e.freeze = Math.max(e.freeze, t); e.st = 'move'; if (e.clip === e.crowd.clips.attack) e.play('walk'); }
+  freeze(e: Enemy, t: number) { if (e.boss || !e.alive) return; if (e.freeze <= 0) this.sfx('freeze', 0.3, 1 + R() * 0.3, e.x); e.freeze = Math.max(e.freeze, t); e.st = 'move'; if (e.clip === e.crowd.clips.attack) e.play('walk'); }
 
   /** Returns true when an ailment finished the enemy off. */
   tickAilments(e: Enemy, dt: number): boolean {

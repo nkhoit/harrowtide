@@ -238,7 +238,7 @@ export class Horde {
       case 'burst': g.kill(e, 0, 0, 1, 'poison', true); return;
       case 'caster': {
         const n = e.elite ? 5 : 1, a = Math.atan2(p.x + p.vx * 0.25 - e.x, p.z + p.vz * 0.25 - e.z);
-        for (let i = 0; i < n; i++) g.arms.foe(e.x, 1.3, e.z, a + (i - (n - 1) / 2) * 0.24, 7, e.dmg, [3, 0.25, 0.75]);
+        for (let i = 0; i < n; i++) g.arms.foe(e.x, 1.3, e.z, a + (i - (n - 1) / 2) * 0.24, 7, e.dmg * (e.elite ? 0.55 : 1), [3, 0.25, 0.75]);
         g.sfx('foebolt', 0.45, 1, e.x);
         return;
       }

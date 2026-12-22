@@ -348,7 +348,7 @@ export class Fx {
   }
   frostburst(x: number, z: number, r: number) {
     this.ring(x, z, r * 0.15, r * 1.05, COL.cold, 0.5, 0.9);
-    this.decal(D.FROST, x, z, r * 2.1, COL.cold, 0.2, 2.6, true);
+    this.decal(D.FROST, x, z, r * 2.1, COL.cold, 0.1, 2.2, true);
     this.burst(x, 0.5, z, { n: r * 7, tile: [T.SHARD, T.SHARD, T.CHIP], col: [0.6, 1.4, 2.4], a: 0.75, speed: [r * 1.4, r * 3.4], up: [1, 6], size: [0.18, 0.5], life: [0.35, 0.75], grav: 15, drag: 2, spin: 12, bounce: true });
     this.burst(x, 0.4, z, { n: r * 4, tile: [T.SMOKE1, T.SMOKE0], col: [0.2, 0.4, 0.6], a: 0.25, speed: [r, r * 2.6], up: [0.1, 0.7], size: [0.9, 1.8], grow: 1.7, life: [0.4, 0.9], drag: 3.5 });
     this.view.flash(x, 1.5, z, 0x66bbff, 26, 0.3, 7 + r * 2);
@@ -362,9 +362,9 @@ export class Fx {
     }
   }
   number(x: number, y: number, z: number, v: number, crit: boolean, c: RGB) {
-    if (this.nums.length > 130) { if (!crit) return; this.nums.shift(); }
+    if (this.nums.length > 70) { if (!crit || R() < 0.5) return; this.nums.shift(); }
     const n = Math.round(v), txt = (n >= 1e6 ? (n / 1e6).toFixed(0) + 'M' : n >= 10000 ? Math.round(n / 1000) + 'K' : String(n)) + (crit ? '!' : '');
-    this.nums.push({ x: x + (R() - 0.5) * 0.7, y: y + 0.4, z, vx: (R() - 0.5) * 2.2, vy: crit ? 5.4 : 3.6, t: 0, d: crit ? 0.95 : 0.62, s: crit ? 0.74 : 0.42, c, txt, crit });
+    this.nums.push({ x: x + (R() - 0.5) * 0.7, y: y + 0.4, z, vx: (R() - 0.5) * 2.2, vy: crit ? 5.4 : 3.6, t: 0, d: crit ? 0.95 : 0.62, s: crit ? 0.56 : 0.36, c, txt, crit });
   }
   bolt(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: RGB = COL.lightning, w = 0.16, d = 0.2) {
     if (this.bolts.length > 90) this.bolts.shift();
