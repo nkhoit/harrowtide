@@ -11,11 +11,12 @@ const UP = new THREE.Vector3(0, 1, 0);
 type Pose = Float32Array;
 /** Where the blade has been during one swing. Each sample: progress through the cut (0 to 1), base xyz, tip xyz, and the fighter's x and z. */
 export interface Cut { at: number[][]; live: boolean }
-interface Clip { name: string; dur: number; loop: boolean; hit: number; end?: number; swing?: [number, number]; speed: number; tracks: { at: number; n: number; f: THREE.Interpolant }[] }
+interface Clip { name: string; dur: number; loop: boolean; hit: number; end?: number; swing?: [number, number]; blade: 'R' | 'L' | 'B'; draw?: [number, number]; speed: number; tracks: { at: number; n: number; f: THREE.Interpolant }[] }
 interface Playing { c: Clip; t: number; rate: number }
 
+const ARROW = new THREE.CylinderGeometry(0.012, 0.012, 0.95, 5).rotateX(Math.PI / 2), ARROW_MAT = new THREE.MeshStandardMaterial({ color: 0xb09a72, roughness: 0.7 });
 // Moves that own the legs even while running.
-const FULL = /^(dodge|leap|death|dash|spin|kick|slam|meditate)$/;
+const FULL = /^(dodge|flip|leap|death|dash|spin|kick|slam|meditate)$/;
 const LEGS = /^(thigh|shin|foot)/;
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v0 = new THREE.Vector3();
 const yawOf = (q: THREE.Quaternion) => { v0.set(0, 0, 1).applyQuaternion(q); return Math.atan2(v0.x, v0.z); };
@@ -28,8 +29,8 @@ export class Hero {
   yaw = 0;
   tip = new THREE.Vector3(); base = new THREE.Vector3(); tipL = new THREE.Vector3(); baseL = new THREE.Vector3();
   private clips = new Map<string, Clip>();
-  private lead: 'L' | 'R' = 'R';
-  private cutting: Cut | null = null;
+  private cutting: Cut[] = [];
+  private bow: { string: THREE.Line; arrow: THREE.Mesh; rest: THREE.Vector3; at: THREE.Vector3; v: number; pull: number } | null = null;
   private from = new THREE.Vector3();
   private bones: Record<string, THREE.Object3D> = {};
   private order: THREE.Object3D[] = [];
@@ -79,7 +80,7 @@ export class Hero {
     for (const c of src.animations) {
       const m = meta[c.name];
       if (!m) continue;
-      this.clips.set(c.name, { name: c.name, dur: m.dur, loop: !!m.loop, hit: m.hit ?? 0.4, end: m.end, swing: m.swing, speed: m.speed ?? 5, tracks: c.tracks.flatMap((t) => {
+      this.clips.set(c.name, { name: c.name, dur: m.dur, loop: !!m.loop, hit: m.hit ?? 0.4, end: m.end, swing: m.swing, blade: m.blade ?? 'R', draw: m.draw, speed: m.speed ?? 5, tracks: c.tracks.flatMap((t) => {
         const [bone, what] = t.name.split('.'), i = index.get(bone), pos = what === 'position';
         return i === undefined || what === 'scale' || (pos && bone !== 'hips') ? [] : [{ at: pos ? n - 3 : i * 4, n: pos ? 3 : 4, f: (t as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant() }];
       }) });
@@ -103,7 +104,7 @@ export class Hero {
     for (const w of this.weapons) w.removeFromParent();
     this.weapons = [];
     const b = WEAPONS[type];
-    this.stance = b.stance;
+    this.stance = this.clips.has('idle_' + b.stance) ? b.stance : 'one';
     const glow = { common: 0, magic: 0.25, rare: 0.35, legendary: 0.9 }[rarity];
     for (const side of b.hold === 'both' ? ['R', 'L'] : b.hold === 'left' ? ['L'] : ['R']) {
       const w = this.assets.prop('wp_' + type);
@@ -116,11 +117,42 @@ export class Hero {
       this.weapons.push(w);
     }
     this.weaponLen = (this.assets.props['wp_' + type].top ?? 1) * 1.12;
+    this.bow = type === 'bow' ? this.stringBow(this.weapons[0] as THREE.Mesh) : null;
+  }
+
+  /** Replaces the string sculpted into the bow with one that bends, and adds an arrow to put on it. */
+  private stringBow(w: THREE.Mesh) {
+    const g = w.geometry.clone(), p = g.getAttribute('position'), ix = g.index!, keep: number[] = [];
+    let back = 0, top = 0;
+    for (let i = 0; i < p.count; i++) back = Math.min(back, p.getZ(i));
+    const string = (i: number) => Math.abs(p.getX(i)) < 0.012 && p.getZ(i) < back * 0.62 && Math.abs(p.getY(i)) < 0.66;
+    for (let i = 0; i < p.count; i++) if (string(i)) top = Math.max(top, Math.abs(p.getY(i)));
+    for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!(t.every((v) => Math.abs(p.getX(v)) < 0.012 && p.getZ(v) < back * 0.62) && t.some(string))) keep.push(...t); }
+    g.setIndex(keep);
+    w.geometry = g;
+    const rest = new THREE.Vector3(0, 0, back * 0.8), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, top, rest.z), rest, new THREE.Vector3(0, -top, rest.z)]), new THREE.LineBasicMaterial({ color: 0xb9ad94 }));
+    line.frustumCulled = false;
+    const arrow = new THREE.Mesh(ARROW, ARROW_MAT);
+    arrow.castShadow = true; arrow.visible = false;
+    w.add(line, arrow);
+    return { string: line, arrow, rest, at: rest.clone(), v: 0, pull: 0 };
+  }
+  private drawBow(dt: number) {
+    const b = this.bow!, a = this.action, d = a?.c.draw, t = a ? a.t / a.c.dur : 0, on = !!d && t > d[0] && t < d[1];
+    const hand = this.bones.weapon_R.getWorldPosition(new THREE.Vector3());
+    this.weapons[0].worldToLocal(hand);
+    const nocked = on && hand.z < b.rest.z * 0.9;
+    if (nocked) { b.at.set(hand.x * 0.5, hand.y * 0.5, Math.max(-0.85, hand.z)); b.pull = b.at.z - b.rest.z; b.v = 0; }
+    else { b.v += (-b.pull * 9000 - b.v * 55) * dt; b.pull = Math.abs(b.pull) < 0.002 && Math.abs(b.v) < 0.5 ? 0 : THREE.MathUtils.clamp(b.pull + b.v * dt, -0.12, 0.09); b.at.set(0, 0, b.rest.z + b.pull); }
+    const p = b.string.geometry.getAttribute('position') as THREE.BufferAttribute;
+    p.setXYZ(1, b.at.x, b.at.y, b.at.z); p.needsUpdate = true;
+    b.arrow.visible = on;
+    if (on) { b.arrow.position.copy(nocked ? b.at : hand); b.arrow.lookAt(this.weapons[0].localToWorld(nocked ? v0.set(0, 0.03, 0.4) : v0.set(hand.x, hand.y, hand.z + 1))); b.arrow.translateZ(0.5); }
   }
 
   /** Starts an action clip stretched to `time` seconds. Returns the fraction at which it lands. */
   play(name: string, time: number, ease = 0.09): number {
-    if (this.cutting) this.cutting.live = false;
+    for (const c of this.cutting) c.live = false;
     const c = this.clips.get(name);
     if (!c) return 0;
     const rate = c.dur / Math.max(0.05, time);
@@ -131,7 +163,6 @@ export class Hero {
   }
   /** Plays an attack so the next one can follow after `period` seconds; the rest of the clip is recovery. Returns the seconds until it lands and until the blade starts to cut. */
   strike(name: string, period: number): { hit: number; from: number } {
-    this.lead = /_b$/.test(name) ? 'L' : 'R'; // two-handed fighters alternate
     const c = this.clips.get(name);
     if (!c) return { hit: period * 0.4, from: period * 0.4 };
     // Slow attacks keep a quick blow and wait at the end instead of swinging in slow motion.
@@ -141,30 +172,35 @@ export class Hero {
   }
   stop() { if (this.action) { this.action = null; this.ease = 0.2; } }
   get acting() { return this.action?.c.name ?? null; }
-  /** The path the current attack's blade is about to take. Call right after starting it; it fills in as the swing plays. */
-  cut(): Cut | null { return (this.cutting = this.action?.c.swing ? { at: [], live: true } : null); }
+  /** The path each blade of the current attack is about to take. Call right after starting it; they fill in as the swing plays. */
+  cuts(): Cut[] { const c = this.action?.c; return (this.cutting = c?.swing ? Array.from({ length: c.blade === 'B' && this.weapons[1] ? 2 : 1 }, () => ({ at: [], live: true })) : []); }
+
+  /** A blade is mid-cut and drawing its own streak. */
+  get slicing() { return !!this.cutting[0]?.live; }
 
   update(dt: number, vx: number, vz: number, face: number, turnRate = 16) {
     // A cut crosses the screen in a few frames, so step through it finely enough to know where the blade really went.
     const a = this.action, s = a?.c.swing, u = (t: number) => (a && s ? (t / a.c.dur - s[0]) / (s[1] - s[0]) : -1), to = this.root.position.clone();
-    const n = this.cutting?.live && a && s && u(a.t + dt * a.rate) > 0 && u(a.t) < 1 ? Math.min(12, Math.max(1, Math.ceil((u(a.t + dt * a.rate) - u(a.t)) * 44))) : 1;
+    const n = this.cutting[0]?.live && a && s && u(a.t + dt * a.rate) > 0 && u(a.t) < 1 ? Math.min(12, Math.max(1, Math.ceil((u(a.t + dt * a.rate) - u(a.t)) * 44))) : 1;
     for (let i = 1; i <= n; i++) {
       this.root.position.lerpVectors(this.from, to, i / n);
       if (n === 1) this.root.position.copy(to);
       this.step(dt / n, vx, vz, face, turnRate);
       this.root.updateMatrixWorld(true);
       this.blades();
-      const c = this.cutting;
-      if (!c?.live) continue;
+      if (!this.cutting[0]?.live) continue;
       const k = this.action === a ? u(a!.t) : 2;
       if (k >= 0 && k <= 1.02) {
-        const w = this.weapons[1] && this.lead === 'L' ? [this.baseL, this.tipL] : [this.base, this.tip], q = [Math.min(1, k), ...w[0].toArray(), ...w[1].toArray(), this.root.position.x, this.root.position.z], last = c.at.length - 1;
-        // Hit-stop crawls through many frames; keep the samples apart and move the newest.
-        if (last > 0 && k - c.at[last - 1][0] < 0.015) c.at[last] = q; else c.at.push(q);
+        this.cutting.forEach((c, j) => {
+          const w = this.weapons[1] && (j || a!.c.blade === 'L') ? [this.baseL, this.tipL] : [this.base, this.tip], q = [Math.min(1, k), ...w[0].toArray(), ...w[1].toArray(), this.root.position.x, this.root.position.z], last = c.at.length - 1;
+          // Hit-stop crawls through many frames; keep the samples apart and move the newest.
+          if (last > 0 && k - c.at[last - 1][0] < 0.015) c.at[last] = q; else c.at.push(q);
+        });
       }
-      if (k > 1) c.live = false;
+      if (k > 1) for (const c of this.cutting) c.live = false;
     }
     this.from.copy(to);
+    if (this.bow) this.drawBow(dt);
     this.shade(dt);
   }
 

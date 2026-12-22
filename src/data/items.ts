@@ -21,10 +21,10 @@ export interface WeaponBase {
 
 export const WEAPONS: Record<WeaponType, WeaponBase> = {
   sword: { name: 'Sword', dmg: 13, aps: 1.6, crit: 6, pattern: 'arc', range: 2.9, arc: 1.1, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'right', anims: ['slash_a', 'slash_b', 'slash_c'], weight: 0.45, how: 'Quick alternating slashes' },
-  staff: { name: 'Staff', dmg: 16, aps: 1.15, crit: 6, pattern: 'bolt', range: 14, arc: 1.7, elem: 'fire', tags: ['projectile', 'area', 'spell', 'fire'], stance: 'one', hold: 'right', anims: ['cast_a'], weight: 0.5, how: 'Bolts that explode' },
-  claw: { name: 'Claws', dmg: 9, aps: 2.7, crit: 9, pattern: 'arc', range: 2.5, arc: 0.95, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'both', anims: ['hook_a', 'hook_b'], weight: 0.3, how: 'A flurry of rakes' },
+  staff: { name: 'Staff', dmg: 16, aps: 1.15, crit: 6, pattern: 'bolt', range: 14, arc: 1.7, elem: 'fire', tags: ['projectile', 'area', 'spell', 'fire'], stance: 'one', hold: 'right', anims: ['cast_a', 'cast_c'], weight: 0.5, how: 'Bolts that explode' },
+  claw: { name: 'Claws', dmg: 9, aps: 2.7, crit: 9, pattern: 'arc', range: 2.5, arc: 0.95, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'both', anims: ['hook_a', 'hook_b', 'hook_c', 'hook_d'], weight: 0.3, how: 'A flurry of rakes' },
   bow: { name: 'Bow', dmg: 14, aps: 1.7, crit: 7, pattern: 'arrow', range: 18, arc: 1, elem: 'phys', tags: ['projectile', 'phys'], stance: 'bow', hold: 'left', anims: ['shoot'], weight: 0.35, how: 'Piercing arrows' },
-  dagger: { name: 'Daggers', dmg: 8.5, aps: 2.8, crit: 13, pattern: 'arc', range: 2.3, arc: 0.85, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'both', anims: ['stab_a', 'stab_b'], weight: 0.25, how: 'Rapid stabs, deadly crits' },
+  dagger: { name: 'Daggers', dmg: 8.5, aps: 2.8, crit: 13, pattern: 'arc', range: 2.3, arc: 0.85, elem: 'phys', tags: ['melee', 'phys'], stance: 'one', hold: 'both', anims: ['stab_a', 'stab_b', 'stab_c', 'stab_d'], weight: 0.25, how: 'Rapid stabs, deadly crits' },
 };
 /** A class keeps one weapon type for the whole run: its skills are animated around it. */
 export const CLASS_WEAPON: Record<ClassId, WeaponType> = { warrior: 'sword', wizard: 'staff', monk: 'claw', hunter: 'bow', thief: 'dagger' };

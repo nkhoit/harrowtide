@@ -1,7 +1,7 @@
 import { SKILL } from '../data/skills';
-import { COL, T } from '../engine/fx';
+import { COL, T, type RGB } from '../engine/fx';
 import type { Input } from '../engine/input';
-import { FIRE, basicAttack, castParams, crystal, trail, type Cast } from './casts';
+import { FIRE, basicAttack, castParams, crystal, trail, weaponGlow, type Cast } from './casts';
 import { cooldownOf } from './damage';
 import type { Game } from './game';
 import { CLASS_INFO } from './game';
@@ -22,7 +22,7 @@ export class Player {
   safe = 0; hitGap = 0; veil = 0; sure = 0; absorbed = 0; chill = 0; killGlow = 0;
   ghost = { x: 0, z: 0 };
   cool: Record<string, { t: number; n: number }> = {}; // t: time until the next charge; n: charges spent
-  dodges = 2; dodgeT = 0; swing = 0; private cut: Cut | null = null;
+  dodges = 2; dodgeT = 0; swing = 0; private cuts: Cut[] = [];
   act: Act | null = null; travel: Travel | null = null;
   hero: Hero;
   input!: Input;
@@ -60,6 +60,8 @@ export class Player {
     this.face = this.travel ? Math.atan2(this.travel.dx, this.travel.dz) + (this.travel.id === 'vault' ? Math.PI : 0) : fighting || sp < 0.3 ? this.aim : Math.atan2(this.vx, this.vz);
     this.hero.root.position.set(this.x, this.y, this.z);
     this.hero.update(dt, this.vx, this.vz, this.face, this.travel ? 40 : 18);
+    // The staff's crystal gathers fire until the bolt leaves it.
+    if (this.act?.id === 'attack' && !this.act.fired && g.weapon.type === 'staff') { const k = Math.min(1, this.act.t / this.act.at), t = this.hero.tip, col = attackOf(g.weapon).elem === 'cold' ? COL.cold : weaponGlow(g); g.fx.sprite(t.x, t.y, t.z, 0.35 + k * k * 0.75, T.SOFT, col, 0.15 + k * k * 0.5); if (R() < dt * 45) g.fx.burst(t.x, t.y, t.z, { n: 1, tile: T.SOFT, col, a: 0.8, size: [0.05, 0.1], spread: 0.6, inward: true, life: [0.08, 0.14] }); }
     if (sp > 2 && !this.travel && (this.stepT -= dt * sp) <= 0) { this.stepT = 2.5; g.sfx('step', 0.16, 0.85 + R() * 0.3); g.fx.burst(this.x, 0.08, this.z, { n: 1, tile: T.SMOKE2, col: COL.dust, a: 0.35, size: [0.35, 0.6], grow: 1.8, life: [0.3, 0.6], add: false }); }
     if (g.weapon.rarity === 'legendary' && R() < dt * 16) g.fx.burst(this.hero.tip.x, this.hero.tip.y, this.hero.tip.z, { n: 1, tile: T.SOFT, col: COL.gold, a: 0.8, size: [0.08, 0.2], up: [0.2, 1], life: [0.4, 0.8], spread: 0.3 });
     void real;
@@ -90,7 +92,7 @@ export class Player {
     if (this.act) {
       const A = this.act;
       A.t += dt;
-      if (!A.fired && A.t >= A.at) { A.fired = true; this.lastFight = g.time; if (A.id === 'attack') basicAttack(g, this.swing++, this.cut); else this.fire(A.id); }
+      if (!A.fired && A.t >= A.at) { A.fired = true; this.lastFight = g.time; if (A.id === 'attack') basicAttack(g, this.swing++, this.cuts); else this.fire(A.id); }
       if (A.t >= A.dur) {
         const slot = g.bar.slots.indexOf(A.id);
         if (A.chan && slot >= 0 && I.held(SLOTS[slot])) { A.t -= A.dur; A.fired = false; g.beat++; A.dur = SKILL[A.id].time / (1 + g.s.aspd / 100); A.at = A.dur * 0.5; g.channelT += A.dur; }
@@ -110,9 +112,9 @@ export class Player {
     if (!this.act && I.held('LMB') && !I.overUi) {
       const w = attackOf(g.weapon), dur = 1 / (g.weapon.aps * (1 + g.s.aspd / 100));
       if (g.time - this.lastFight > dur + 0.15) this.swing = 0; // a rested fighter opens with the first cut
-      const clip = w.anims[this.swing % w.anims.length], { hit, from } = this.hero.strike(clip, dur);
-      this.cut = w.pattern === 'arc' || w.pattern === 'fling' ? trail(g, w.range * (1 + g.s.aoe / 100)) : null;
-      const at = Math.min(dur * 0.9, this.cut ? from : hit);
+      const anims = w.pattern === 'slam' ? ['slam'] : w.anims, clip = anims[this.swing % anims.length], { hit, from } = this.hero.strike(clip, dur);
+      this.cuts = w.pattern === 'arc' || w.pattern === 'fling' ? trail(g, w.range * (1 + g.s.aoe / 100)) : [];
+      const at = Math.min(dur * 0.9, this.cuts.length ? from : hit);
       this.act = { id: 'attack', t: 0, dur, at, fired: false, move: w.weight > 0.7 ? 0.5 : 0.68, chan: false };
       this.lastFight = g.time;
     }
@@ -139,7 +141,7 @@ export class Player {
     } else if (id === 'rush' || id === 'tempest' || id === 'glacial' || id === 'vault') {
       this.hero.stop();
       const reach = id === 'tempest' ? Math.max(1.5, Math.min(p.d, dist - 0.6)) : p.r, time = id === 'vault' ? 0.34 : reach / (id === 'tempest' ? 27 : 24);
-      this.hero.play(id === 'tempest' ? 'kick' : id === 'vault' ? 'dodge' : 'dash', id === 'tempest' ? time * 2 + 0.14 : id === 'vault' ? 0.42 : 0.3);
+      this.hero.play(id === 'tempest' ? 'kick' : id === 'vault' ? 'flip' : 'dash', id === 'tempest' ? time * 2 + 0.14 : id === 'vault' ? 0.44 : 0.3);
       this.safe = Math.max(this.safe, time + 0.12);
       if (id === 'vault') this.vault(lv, p);
       g.sfx(id === 'rush' ? 'swing_h' : 'dodge', 0.7, 0.9);
@@ -157,9 +159,11 @@ export class Player {
         if (id === 'tempest' || id === 'glacial') { const c = id === 'glacial' ? COL.cold : COL.lightning; g.fx.burst(this.x, 1, this.z, { n: 2, tile: [T.SOFT, T.STREAK], col: c, a: 0.7, dir: this.aim + Math.PI, cone: 0.4, speed: [2, 7], size: [0.4, 0.9], life: [0.15, 0.35], grow: 0.4 }); }
       });
     } else {
-      const clip = chan ? def.time / 0.55 : Math.max(dur * 1.25, 0.22), hit = this.hero.play(def.anim, id === 'ironstorm' ? 0.36 : clip);
+      if (chan) this.hero.play(def.anim, id === 'ironstorm' ? 0.36 / haste : def.time / 0.12);
+      const at = chan ? dur * 0.3 : Math.min(dur * 0.85, this.hero.strike(def.anim, dur).hit), blade = ({ reave: [2.4, 0.35, 0.2], cinderfall: COL.fire, cutthroat: [3, 0.25, 0.3] } as Record<string, RGB>)[id];
       if (def.anim === 'slam') g.sfx('swing_h', 0.5, 0.85);
-      this.act = { id, t: 0, dur, at: chan ? dur * 0.3 : Math.min(dur * 0.85, hit * clip), fired: false, move: def.move, chan };
+      if (blade && !(id === 'reave' && lv >= 7)) trail(g, id === 'cinderfall' ? 3.4 : p.r, blade);
+      this.act = { id, t: 0, dur, at, fired: false, move: def.move, chan };
     }
     // Skills near a bell make it toll.
     if (id !== 'bell' && !chan) for (const b of g.bells) if (Math.hypot(b.zone.x - this.x, b.zone.z - this.z) < b.zone.r + 1.5) g.arms.after(0.12, () => b.toll(0.8));
@@ -194,7 +198,7 @@ export class Player {
     this.y = T_.arc ? 4 * T_.arc * k * (1 - k) : 0;
     this.vx = T_.dx / T_.dur * 0.3; this.vz = T_.dz / T_.dur * 0.3;
     T_.pass?.(k);
-    if (k >= 1) { this.y = 0; this.travel = null; this.vx = this.vz = 0; this.g.map.resolve(this, this.r); T_.done?.(); }
+    if (k >= 1) { if (this.hero.acting === 'dash') this.hero.stop(); this.y = 0; this.travel = null; this.vx = this.vz = 0; this.g.map.resolve(this, this.r); T_.done?.(); }
   }
   /** Bodies push back a little, so a horde has substance without trapping the player. */
   private shoulder() {

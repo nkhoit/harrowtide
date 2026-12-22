@@ -64,7 +64,7 @@ export class Game {
   private stopT = 0; private stopBudget = 0.11; private slowT = 0; private slowK = 1;
   private nail = 0; private drum = 0; private drumT = 0; private beamSet: { n: number; w: number; until: number; shapes: FxShape[] } = { n: 0, w: 1, until: 0, shapes: [] };
   private hitBatch = 0;
-  private cuts: { cut: Cut; aim: number; range: number; half: number; spec: HitSpec; o: HitOpts; done: Set<number>; i: number; a: number; lo: number; hi: number }[] = [];
+  private cuts: { cuts: { cut: Cut; i: number; a: number; lo: number; hi: number; turn: number }[]; aim: number; range: number; half: number; spec: HitSpec; o: HitOpts; done: Set<number> }[] = [];
 
   constructor(public view: View, public assets: Assets, public audio: Audio, shared: { fx: Fx; crowds: Record<string, Crowd> }, public cls: ClassId, public ui: GameUi, seed = (R() * 2 ** 31) | 0) {
     this.rng = makeRng(seed);
@@ -233,28 +233,31 @@ export class Game {
     return n;
   }
   /** A melee swing whose blow reaches each enemy as the blade does, and shoves it the way the blade travels. Whoever is left when the swing ends is struck then. */
-  reap(cut: Cut, aim: number, range: number, half: number, spec: HitSpec, o: HitOpts = {}) { this.cuts.push({ cut, aim, range, half, spec, o, done: new Set(), i: 0, a: 0, lo: 0, hi: 0 }); }
+  reap(cuts: Cut[], aim: number, range: number, half: number, spec: HitSpec, o: HitOpts = {}) { this.cuts.push({ cuts: cuts.map((cut) => ({ cut, i: 0, a: 0, lo: 0, hi: 0, turn: 0 })), aim, range, half, spec, o, done: new Set() }); }
   private updateCuts() {
     const wrap = (v: number) => Math.atan2(Math.sin(v), Math.cos(v)), { x, z } = this.p;
     for (const c of this.cuts) {
-      let turn = 0, n = 0;
-      for (let i = Math.max(0, c.i - 1); i < c.cut.at.length; i++) {
-        const s = c.cut.at[i], a = wrap(Math.atan2(s[4] - s[7], s[6] - s[8]) - c.aim);
-        if (i === 0) c.a = c.lo = c.hi = a; else { turn = wrap(a - c.a); c.a += turn; c.lo = Math.min(c.lo, c.a); c.hi = Math.max(c.hi, c.a); }
+      let n = 0;
+      for (const b of c.cuts) {
+        for (let i = Math.max(0, b.i - 1); i < b.cut.at.length; i++) {
+          const s = b.cut.at[i], a = wrap(Math.atan2(s[4] - s[7], s[6] - s[8]) - c.aim);
+          if (i === 0) b.a = b.lo = b.hi = a; else { b.turn = wrap(a - b.a) || b.turn; b.a += wrap(a - b.a); b.lo = Math.min(b.lo, b.a); b.hi = Math.max(b.hi, b.a); }
+        }
+        b.i = b.cut.at.length;
       }
-      c.i = c.cut.at.length;
       for (const e of this.horde.near(x, z, c.range, [])) {
         if (c.done.has(e.id)) continue;
         const dx = e.x - x, dz = e.z - z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - c.aim), wide = Math.asin(Math.min(1, e.r / Math.max(0.01, d)));
         if (c.half < Math.PI && d > e.r + 0.5 && Math.abs(a) > c.half + wide) continue;
-        if (c.cut.live && (!c.i || ![a, a + Math.PI * 2, a - Math.PI * 2].some((q) => q > c.lo - wide * 0.4 && q < c.hi + wide * 0.4))) continue;
+        const by = c.cuts.find((b) => b.i && [a, a + Math.PI * 2, a - Math.PI * 2].some((q) => q > b.lo - wide * 0.4 && q < b.hi + wide * 0.4));
+        if (!by && c.cuts[0].cut.live) continue;
         c.done.add(e.id); n++;
-        const s = Math.sign(turn) * d * 0.55;
+        const s = Math.sign((by ?? c.cuts[0]).turn) * d * 0.55;
         this.strike(e, c.spec, { ...c.o, dx: dx + Math.sin(c.aim) * d * 0.4 + (dz / (d || 1)) * s, dz: dz + Math.cos(c.aim) * d * 0.4 - (dx / (d || 1)) * s });
       }
       if (n) this.view.shake((0.025 + (c.o.weight ?? 0.2) * 0.1) * Math.min(1.5, 0.75 + n * 0.12), Math.sin(c.aim) * 0.4, Math.cos(c.aim) * 0.4);
     }
-    this.cuts = this.cuts.filter((c) => c.cut.live);
+    this.cuts = this.cuts.filter((c) => c.cuts[0].cut.live);
   }
   line(aim: number, len: number, w: number): Enemy[] {
     const { x, z } = this.p, sx = Math.sin(aim), cz = Math.cos(aim);

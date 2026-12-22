@@ -481,6 +481,10 @@ def edit(r, e, J, c):
             nq = q.slerp(Dw, k)
             D["weapon_" + n] = nq.to_matrix()
             D["hand_" + n] = D["forearm_" + n].to_quaternion().slerp(nq, e.get("wrist", 0.7)).to_matrix()
+    if e.get("fist"):  # claws run straight on from the forearm, palm down
+        for n in "LR":
+            f = D["forearm_" + n] @ (J["we" + n] - J["fa" + n])
+            grip_hand(D, J, n, f + D["chest"] @ UP * (0.12 * f.length), D["chest"] @ Vector((1, 0, 0)), 0)
     if e.get("grip", 0) > 0:  # the free hand joins the other on the hilt or shaft
         P = joints(D, off, J)
         el = P["uaR"] + D["upperarm_R"] @ (J["faR"] - J["uaR"])
@@ -497,6 +501,12 @@ def edit(r, e, J, c):
 def pose_humanoid(p, J, c):
     D, off, ank, pole, legs = solve(p, J, c)
     D = dict(D)
+    if p.get("turn"):  # the whole body wheels about its own axis
+        R, pivot = euler((p["turn"], 0, 0)), Vector((0, J["hips"].y, 0))
+        D = {k: R @ m for k, m in D.items()}
+        off = R @ (J["hips"] + off - pivot) + pivot - J["hips"]
+        ank = {n: R @ (v - pivot) + pivot for n, v in ank.items()}
+        pole = {n: R @ v for n, v in pole.items()}
     for n in "LR":
         S = J["hips"] + off + D["hips"] @ (J["th" + n] - J["hips"])
         kn, an = two_bone(S, ank[n], (J["th" + n] - J["sh" + n]).length, (J["sh" + n] - J["fo" + n]).length, pole[n])

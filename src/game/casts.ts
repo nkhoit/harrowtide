@@ -95,7 +95,7 @@ export const FIRE: Record<string, Fn> = {
     const { g, p, lv } = c, full = lv >= 7, half = full ? Math.PI : 1.35;
     for (let i = 0; i < p.n; i++) g.arms.after(i * 0.17, () => {
       const d = i % 2 ? -1 : 1;
-      g.fx.slash(g.p.x, 1.0, g.p.z, c.aim, half, p.r, [2.4, 0.35, 0.2], 0.3, d, full ? 0 : 0.5);
+      if (i || !g.p.hero.slicing) g.fx.slash(g.p.x, 1.0, g.p.z, c.aim, half, p.r, [2.4, 0.35, 0.2], 0.3, d, full ? 0 : 0.5);
       g.sfx('swing_h', 0.8, 0.9 - i * 0.08);
       const n = g.sweep(c.aim, p.r, half, spec(c, p.m, {}, { bleed: p.x }), { knock: 8, weight: 0.7 });
       if (full && n) g.heal(g.p.max * 0.008 * Math.min(12, n));
@@ -121,7 +121,7 @@ export const FIRE: Record<string, Fn> = {
   },
   ironstorm(c) {
     const { g, p, lv } = c, ramp = g.has('hurricane') ? Math.min(120, g.channelT * 12) : 0;
-    g.fx.slash(g.p.x, 0.95, g.p.z, g.time * 14, Math.PI, p.r, ramp > 60 ? [2.6, 0.7, 0.3] : [1.5, 1.35, 1.2], 0.24, 1, 0);
+    g.fx.slash(g.p.x, 0.95, g.p.z, Math.atan2(g.hero.tip.x - g.p.x, g.hero.tip.z - g.p.z) + Math.PI, Math.PI, p.r, ramp > 60 ? [2.6, 0.7, 0.3] : [1.5, 1.35, 1.2], 0.24, 1, 0);
     g.sfx('swing_l', 0.5, 0.95 + R() * 0.2);
     g.sweep(c.aim, p.r, Math.PI, spec(c, p.m, { more: ramp }), { knock: p.x ? -4 : 2.5, weight: 0.3 });
     if (p.x) for (const e of g.horde.near(g.p.x, g.p.z, p.r * 2)) if (!e.boss) { const d = Math.hypot(e.x - g.p.x, e.z - g.p.z) || 1; if (d > 1.7) { e.vx -= ((e.x - g.p.x) / d) * 3.2; e.vz -= ((e.z - g.p.z) / d) * 3.2; } }
@@ -151,7 +151,7 @@ export const FIRE: Record<string, Fn> = {
   rush(c) { /* handled by the dash: see Player.begin */ void c; },
   cinderfall(c) {
     const { g, p, lv } = c;
-    g.fx.slash(g.p.x, 1, g.p.z, c.aim, 1.2, 3.4, COL.fire, 0.28, -1, 0.5); g.sfx('swing_h', 0.7, 1.05); g.sfx('fire', 0.6);
+    if (!g.p.hero.slicing) g.fx.slash(g.p.x, 1, g.p.z, c.aim, 1.2, 3.4, COL.fire, 0.28, -1, 0.5); g.sfx('swing_h', 0.7, 1.05); g.sfx('fire', 0.6);
     g.sweep(c.aim, 3.4, 1.2, spec(c, p.m), { knock: 5, weight: 0.5 });
     const n = p.n + g.s.proj;
     for (let i = 0; i < n; i++) stone(g, c.x, c.z, c.aim + (R() - 0.5) * 1.9, 3 + R() * 5, spec(c, p.m, {}, { ignite: p.x }), p.r, p.d, lv >= 7);
@@ -289,7 +289,7 @@ export const FIRE: Record<string, Fn> = {
       const last = i === n - 1, a = g.p.aim, off = (R() - 0.5) * 1.1, d = 1.2 + R() * (p.r - 1.4), x = g.p.x + Math.sin(a + off) * d, z = g.p.z + Math.cos(a + off) * d;
       g.fx.burst(x, 0.7 + R() * 0.9, z, { n: 1, tile: T.SPLASH, col: COL.saffron, size: [1.2, 1.7], grow: 1.5, life: [0.1, 0.16], spread: 0 });
       g.fx.burst(g.p.x, 1.1, g.p.z, { n: 3, tile: T.STREAK, col: COL.saffron, dir: a + off, cone: 0.15, speed: [14, 24], size: [0.2, 0.34], life: [0.1, 0.16], stretch: 0.1 });
-      if (i % 2 === 0) g.hero.play(i % 4 ? 'stab_a' : 'stab_b', dt * 2.4);
+      if (i % 2 === 0) g.hero.strike(['hook_a', 'hook_b', 'hook_c', 'hook_d'][(i / 2) % 4], dt * 2);
       g.sfx('punch', 0.45, 0.9 + R() * 0.35);
       g.sweep(a, p.r, 0.95, spec(c, p.m), { knock: last ? 9 : 1.2, weight: last ? 0.5 : 0.16 });
       if (last && p.x) { const q = { x: g.p.x + Math.sin(a) * 2, z: g.p.z + Math.cos(a) * 2 }; g.fx.explosion(q.x, q.z, 2.4, COL.saffron, false); g.blast(q.x, q.z, 2.6, spec(c, p.m * 3), { knock: 10, weight: 0.6 }); g.sfx('boom_s', 0.6); }
@@ -427,7 +427,7 @@ export const FIRE: Record<string, Fn> = {
       g.map.resolve(o, g.p.r); g.p.x = o.x; g.p.z = o.z; g.p.aim = g.hero.yaw = a + Math.PI;
       g.fx.burst(from.x, 0.9, from.z, { n: 7, tile: [T.SMOKE0, T.SMOKE1], col: [0.16, 0.06, 0.26], a: 0.8, speed: [0.5, 2], size: [0.7, 1.3], life: [0.25, 0.5], add: false });
       for (let q = 0.1; q < 1; q += 0.14) g.fx.burst(from.x + (o.x - from.x) * q, 1, from.z + (o.z - from.z) * q, { n: 1, tile: T.SOFT, col: COL.violet, a: 0.5, size: [0.4, 0.7], grow: 0.2, life: [0.15, 0.3], spread: 0.1 });
-      g.fx.slash(e.x, 1, e.z, a + Math.PI, 1.1, 1.9, COL.violet, 0.2, k % 2 ? 1 : -1, 0.8); g.hero.play(k % 2 ? 'stab_a' : 'stab_b', 0.16); g.sfx('stab', 0.7, 1 + R() * 0.2);
+      g.fx.slash(e.x, 1, e.z, a + Math.PI, 1.1, 1.9, COL.violet, 0.2, k % 2 ? 1 : -1, 0.8); g.hero.strike(k % 2 ? 'stab_a' : 'stab_b', 0.12); g.sfx('stab', 0.7, 1 + R() * 0.2);
       const alive = e.alive; g.strike(e, s, { dx: Math.sin(a), dz: Math.cos(a), knock: 3, weight: 0.45 });
       if (alive && !e.alive && g.has('pallbearer') && R() < 0.35) g.refund(99, undefined, 'step');
       g.arms.after(0.085, hop);
@@ -455,7 +455,7 @@ export const FIRE: Record<string, Fn> = {
   },
   cutthroat(c) {
     const { g, p, lv } = c, d = g.p.aim, k = g.kills;
-    g.fx.slash(g.p.x, 1.1, g.p.z, d, p.n > 1 ? 1.4 : 0.8, p.r, [3, 0.25, 0.3], 0.24, 1, 0.9); g.sfx('stab', 0.9, 0.8); g.sfx('swing_h', 0.6, 1.2);
+    if (!g.p.hero.slicing) g.fx.slash(g.p.x, 1.1, g.p.z, d, p.n > 1 ? 1.4 : 0.8, p.r, [3, 0.25, 0.3], 0.24, 1, 0.9); g.sfx('stab', 0.9, 0.8); g.sfx('swing_h', 0.6, 1.2);
     const hits = (e: Enemy) => { if (e.alive && !e.boss && e.hp / e.max < p.x / 100) { g.fx.hit(e.x, e.def.h, e.z, 2.4, [3, 0.2, 0.2]); g.kill(e, e.x - g.p.x, e.z - g.p.z, 2, 'phys'); g.stop(0.06); g.view.shake(0.22); } };
     if (p.n > 1) g.sweep(d, p.r, 1.4, spec(c, p.m, { crit: 25 }, { bleed: 50 }), { knock: 5, weight: 0.7, post: hits });
     else { const o = { x: g.p.x + Math.sin(d) * 1.5, z: g.p.z + Math.cos(d) * 1.5 }, e = g.horde.nearest(o.x, o.z, p.r * 0.75); if (e) { g.strike(e, spec(c, p.m, { crit: 25 }, { bleed: 60 }), { dx: Math.sin(d), dz: Math.cos(d), knock: 6, weight: 0.85 }); hits(e); } }
@@ -522,24 +522,26 @@ function trap(c: Cast, x: number, z: number, uses: number) {
 }
 
 /** Element first, so a twisted weapon shows what it does; otherwise rarity. */
-const weaponGlow = (g: Game): RGB => ({ fire: COL.fire, lightning: COL.lightning, poison: COL.poison } as Record<string, RGB>)[attackOf(g.weapon).elem] ?? ({ legendary: [3, 1.2, 0.35], rare: [2.2, 1.9, 0.8], magic: [1.0, 1.35, 2.6], common: [1.35, 1.35, 1.3] } as Record<string, RGB>)[g.weapon.rarity];
+export const weaponGlow = (g: Game): RGB => ({ fire: COL.fire, lightning: COL.lightning, poison: COL.poison } as Record<string, RGB>)[attackOf(g.weapon).elem] ?? ({ legendary: [3, 1.2, 0.35], rare: [2.2, 1.9, 0.8], magic: [1.0, 1.35, 2.6], common: [1.35, 1.35, 1.3] } as Record<string, RGB>)[g.weapon.rarity];
 /** The streak behind the melee attack that has just begun, following the blade itself. */
-export function trail(g: Game, reach: number, col: RGB = weaponGlow(g), tail?: number) { const cut = g.p.hero.cut(); if (cut) g.fx.trail(cut, reach, col, tail); return cut; }
+export function trail(g: Game, reach: number, col: RGB = weaponGlow(g), tail?: number) { const cuts = g.p.hero.cuts(); for (const c of cuts) g.fx.trail(c, reach, col, tail); return cuts; }
 
 /** Weapon attacks: the left-click. */
-export function basicAttack(g: Game, swing: number, cut: Cut | null): void {
+export function basicAttack(g: Game, swing: number, cuts: Cut[]): void {
   const w = g.weapon, b = attackOf(w), a = g.p.aim, p = g.p, aoe = 1 + g.s.aoe / 100;
   const s: HitSpec = { mult: b.mult, elem: b.elem, tags: b.tags, ailment: b.ailment }, col = weaponGlow(g);
   const muzzle = { x: p.x + Math.sin(a) * 0.9, z: p.z + Math.cos(a) * 0.9 };
+  let from = a; // a staff shoots from its crystal, straight at the cursor
+  if (w.type === 'staff') { const t = p.hero.tip, d = Math.hypot(p.tx - t.x, p.tz - t.z); muzzle.x = t.x; muzzle.z = t.z; if (d > 2) from = Math.atan2(p.tx - t.x, p.tz - t.z); }
   if (g.has('toll')) for (const bell of g.bells) if (Math.hypot(bell.zone.x - p.x, bell.zone.z - p.z) < bell.zone.r + 2) bell.toll(0.4, 0); // claws strike fast enough to push everything out of the bell's reach
   switch (b.pattern) {
-    case 'arc': case 'fling': if (!cut) g.fx.slash(p.x, 1.05, p.z, a, b.arc, b.range * aoe, col, 0.2 + b.weight * 0.1, swing % 2 ? -1 : 1, 0.75); g.sfx(b.weight > 0.6 ? 'swing_h' : 'swing_l', 0.55, 1.25 - b.weight * 0.35 + R() * 0.1); if (cut) g.reap(cut, a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight }); else g.sweep(a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight });
+    case 'arc': case 'fling': if (!cuts.length) g.fx.slash(p.x, 1.05, p.z, a, b.arc, b.range * aoe, col, 0.2 + b.weight * 0.1, swing % 2 ? -1 : 1, 0.75); g.sfx(b.weight > 0.6 ? 'swing_h' : 'swing_l', 0.55, 1.25 - b.weight * 0.35 + R() * 0.1); if (cuts.length) g.reap(cuts, a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight }); else g.sweep(a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight });
       if (b.pattern === 'fling') fan(1 + g.s.proj, 0.3 + g.s.proj * 0.08, (o) => g.arms.fire({ x: muzzle.x, y: 1.1, z: muzzle.z, dir: a + o, speed: 24, r: 0.32, life: 0.4, spec: { ...s, mult: b.mult * 0.5 }, look: 'knife', col: COL.steel, pierce: g.s.pierce, opts: { knock: 1.5, weight: 0.12 } }));
       break;
     case 'slam': { const x = p.x + Math.sin(a) * b.range, z = p.z + Math.cos(a) * b.range, r = b.arc * aoe; g.fx.ring(x, z, 0.3, r * 1.15, [1.3, 0.9, 0.55], 0.35, 0.9); g.fx.dust(x, z, r * 0.7, 7); g.fx.rocks(x, z, r * 0.7, 8); g.fx.decal(D.CRACK, x, z, r * 1.8, [0.01, 0.01, 0.01], 0.8, 8); g.view.shake(0.26); g.sfx('slam', 0.75, 1.05); g.blast(x, z, r, s, { knock: 8, lift: 2.5, stun: 0.35, weight: 1 }); break; }
     case 'line': { g.fx.burst(muzzle.x, 1.1, muzzle.z, { n: 9, tile: T.STREAK, col, dir: a, cone: 0.06, speed: [22, 38], size: [0.24, 0.45], life: [0.1, 0.17], stretch: 0.08, spread: 0.3 }); g.fx.slash(p.x + Math.sin(a) * b.range * 0.35, 1.1, p.z + Math.cos(a) * b.range * 0.35, a, 0.22, b.range * 0.8, col, 0.18, 1, 0); g.sfx('swing_l', 0.6, 0.9); for (const e of g.line(a, b.range * aoe, b.arc)) g.strike(e, s, { dx: Math.sin(a), dz: Math.cos(a), knock: 6, weight: b.weight }); break; }
-    case 'bolt': { g.sfx(w.type === 'bow' ? 'bow' : 'fire', 0.45, 1.2); const n = 1 + g.s.proj; fan(n, n * 0.15, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 19, r: 0.36, life: 0.75, spec: { ...s, mult: 0 }, look: w.type === 'bow' ? 'keg' : 'fire', col: COL.fire, pierce: 0, opts: { ghost: true }, onEnd: (q) => { g.fx.explosion(q.x, q.z, b.arc * aoe, COL.fire, false); g.sfx('boom_s', 0.35, 1.1 + R() * 0.2, q.x); g.view.shake(0.05); g.blast(q.x, q.z, b.arc * aoe, s, { knock: 5, weight: 0.35 }); } })); break; }
-    case 'twin': { g.sfx('tick_ice', 0.5, 1.2 + R() * 0.2); const n = 2 + g.s.proj; fan(n, n * 0.13, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 20, r: 0.3, life: 0.7, seek: 6, spec: s, look: 'ice', col: COL.cold, pierce: 1 + g.s.pierce, opts: { knock: 1.5, weight: 0.12 } })); break; }
+    case 'bolt': { g.sfx(w.type === 'bow' ? 'bow' : 'fire', 0.45, 1.2); const n = 1 + g.s.proj; fan(n, n * 0.15, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: from + o, speed: 19, r: 0.36, life: 0.75, spec: { ...s, mult: 0 }, look: w.type === 'bow' ? 'keg' : 'fire', col: COL.fire, pierce: 0, opts: { ghost: true }, onEnd: (q) => { g.fx.explosion(q.x, q.z, b.arc * aoe, COL.fire, false); g.sfx('boom_s', 0.35, 1.1 + R() * 0.2, q.x); g.view.shake(0.05); g.blast(q.x, q.z, b.arc * aoe, s, { knock: 5, weight: 0.35 }); } })); break; }
+    case 'twin': { g.sfx('tick_ice', 0.5, 1.2 + R() * 0.2); const n = 2 + g.s.proj; fan(n, n * 0.13, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: from + o, speed: 20, r: 0.3, life: 0.7, seek: 6, spec: s, look: 'ice', col: COL.cold, pierce: 1 + g.s.pierce, opts: { knock: 1.5, weight: 0.12 } })); break; }
     case 'chain': { g.sfx('zap', 0.5, 1.2); const t = g.horde.nearest(p.x + Math.sin(a) * 4, p.z + Math.cos(a) * 4, 4.6) ?? g.horde.nearest(g.p.tx, g.p.tz, 2.5, (e) => Math.hypot(e.x - p.x, e.z - p.z) > b.range); if (t) chain(g, muzzle.x, 1.5, muzzle.z, t, b.arc + g.s.proj, 5.5, s); else g.fx.bolt(muzzle.x, 1.5, muzzle.z, p.x + Math.sin(a) * 5, 0.1, p.z + Math.cos(a) * 5, COL.lightning, 0.12); break; }
     case 'arrow': { g.sfx('bow', 0.6, 1.05 + R() * 0.1); const n = 1 + g.s.proj; fan(n, n * 0.11, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 30, r: 0.32, life: 0.6, spec: s, look: 'arrow', col, pierce: 1 + g.s.pierce, opts: { knock: 4, weight: b.weight } })); break; }
     case 'scatter': { g.sfx('bow', 0.75, 0.7); const n = 5 + g.s.proj; g.view.shake(0.06, -Math.sin(a) * 0.6, -Math.cos(a) * 0.6); fan(n, 0.62, (o) => g.arms.fire({ x: muzzle.x, y: 1.2, z: muzzle.z, dir: a + o + (R() - 0.5) * 0.06, speed: 27, r: 0.32, life: 0.34, spec: s, look: 'arrow', col, pierce: g.s.pierce, opts: { knock: 5, weight: 0.3 } })); break; }
