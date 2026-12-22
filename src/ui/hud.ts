@@ -1,22 +1,29 @@
 import * as THREE from 'three';
-import { RELIC, WEAPONS, type RelicDef } from '../data/items';
+import { GEAR, GEAR_SLOTS, MATERIAL, RELIC, WEAPONS, type RelicDef } from '../data/items';
 import { MAX_LEVEL, SKILL } from '../data/skills';
+import { averageHit, damageRating, isJunk, statsOf, survivalRating, type Comparison } from '../game/build';
 import { castParams } from '../game/casts';
-import { weaponDps } from '../game/damage';
+import { armourCut } from '../game/damage';
 import type { Drop } from '../game/field';
 import { SHRINES } from '../game/field';
 import { CLASS_INFO, type Game, type GameUi } from '../game/game';
 import { SLOTS, offerText, type Offer } from '../game/levelup';
-import { skillBonus, weaponMods, type Weapon } from '../game/loot';
+import { attackOf, bonuses, skillBonus, worn, type Item } from '../game/loot';
 import { LANDMARKS, MAP_R } from '../game/map';
-import { ZERO, addMods, type Stats } from '../game/types';
 
 const BASE = import.meta.env.BASE_URL;
 export const icon = (n: string) => `${BASE}icons/${n}.webp`;
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 export const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 export const big = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? (n / 1e3).toFixed(1) + 'K' : String(Math.round(n)));
-export const weaponIcon = (w: Weapon) => icon(`wi_${w.type}_${{ common: 1, magic: 2, rare: 2, legendary: 3 }[w.rarity]}`);
+export const itemIcon = (i: Item) => {
+  const tier = { common: 1, magic: 2, rare: 2, legendary: 3 }[i.rarity];
+  if (i.slot === 'weapon') return icon(`wi_${i.type}_${tier}`);
+  if (i.legendary) return icon('lg_' + i.legendary.id);
+  return icon(i.slot === 'amulet' || i.slot === 'ring' ? `it_${i.slot}_${{ common: 1, magic: 2, rare: 3, legendary: 3 }[i.rarity]}` : `it_${i.slot}_${i.material}_${Math.min(2, tier)}`);
+};
+const keyName = (i: number) => ({ RMB: 'Right', MMB: 'Middle' })[SLOTS[i] as string] ?? SLOTS[i];
+const pips = (level: number, next = false) => `<div class="pips">${Array.from({ length: MAX_LEVEL }, (_, k) => `<i class="${k < level ? 'on' : next && k === level ? 'nx' : ''}"></i>`).join('')}</div>`;
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, html = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -25,14 +32,15 @@ export function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<
   return e;
 }
 
-/** Player stats as they would be with a different weapon in hand. */
-function statsWith(g: Game, w: Weapon): Stats {
-  const s = { ...g.s }, minus: Stats = { ...ZERO }, plus: Stats = { ...ZERO };
-  addMods(minus, weaponMods(g.weapon)); addMods(plus, weaponMods(w));
-  for (const k in s) if (k !== 'more') s[k as keyof Stats] += plus[k as keyof Stats] - minus[k as keyof Stats];
-  return s;
+/** Everything an item does, in full. */
+export function itemHtml(g: Game, i: Item): string {
+  const leg = i.legendary, lost = (skill?: string) => (skill && !g.bar.levels[skill] ? ' <span class="dim">(not learned)</span>' : '');
+  const noun = i.slot === 'weapon' ? WEAPONS[i.type].name : GEAR[i.slot].name.toLowerCase(), lines = bonuses(i), extra = lines.length - i.affixes.length;
+  return `<h3 class="${i.rarity}">${esc(i.name)}</h3><div class="kind">${i.rarity} ${noun}</div>
+    ${i.slot === 'weapon' ? `<div class="dps">${big(i.damage)} <span>damage, ${i.aps.toFixed(1)} attacks per second</span></div><div class="${i.twist ? 'twist' : 'kind'}">${attackOf(i).how}</div>` : ''}
+    <ul>${lines.map((t, k) => `<li${k < extra ? ' class="base"' : ''}>${esc(t)}${k < extra ? '' : lost(i.affixes[k - extra].skill)}</li>`).join('')}</ul>
+    ${leg ? `<div class="power">${esc(leg.text)}</div><div class="fl">${esc(leg.flavour)}</div>${g.bar.levels[leg.skill] ? '' : `<div class="note">${SKILL[leg.skill].name} will be offered more often</div>`}` : ''}`;
 }
-export const dpsOf = (g: Game, w: Weapon) => { const b = WEAPONS[w.type], n = b.pattern === 'scatter' ? 3 : b.pattern === 'twin' ? 1.5 : 1; return weaponDps(statsWith(g, w), w, { mult: n, elem: b.elem, tags: b.tags }); };
 
 /** What a skill is and what it grows into, for reading before a run. */
 export function skillCard(id: string): string {
@@ -42,13 +50,18 @@ export function skillCard(id: string): string {
     <div class="grow"><b>Level 4</b><span>${esc(d.up[2].t)}</span><b>Level 7</b><span>${esc(d.up[5].t)}</span></div>`;
 }
 
-export function itemHtml(g: Game, w: Weapon, against?: Weapon): string {
-  const b = WEAPONS[w.type], d = dpsOf(g, w), diff = against ? (d / dpsOf(g, against) - 1) * 100 : 0;
-  const leg = w.legendary, owned = leg && g.bar.levels[leg.skill];
-  return `<h3 class="${w.rarity}">${esc(w.name)}</h3><div class="kind">${w.rarity} ${b.name} &middot; ${b.how}</div>
-    <div class="dps">${big(d)} <span style="font-size:14px">damage per second</span>${against && Math.abs(diff) >= 0.5 ? `<em class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '+' : ''}${diff.toFixed(0)}%</em>` : ''}</div>
-    <ul>${w.affixes.map((a) => `<li>${esc(a.text)}${a.skill && !g.bar.levels[a.skill] ? ' <span style="color:var(--dim)">(not learned)</span>' : ''}</li>`).join('')}</ul>
-    ${leg ? `<div class="power">${esc(leg.text)}</div><div class="fl">${esc(leg.flavour)}</div>${owned ? '' : `<div class="note">${SKILL[leg.skill].name} will be offered more often</div>`}` : ''}`;
+const VERDICT: Record<Comparison['verdict'], [mark: string, word: string]> = { upgrade: ['\u25b2', 'Upgrade'], downgrade: ['\u25bc', 'Downgrade'], trade: ['\u25c6', 'Trade-off'], even: ['=', 'No real change'] };
+/** The verdict first, big enough to read mid-fight; what makes it up below. */
+export function compareHtml(g: Game, i: Item, c: Comparison): string {
+  const old = g.gear[i.slot], [mark, word] = VERDICT[c.verdict], show = c.lines.slice(0, 6);
+  const pct = (v: number, what: string) => { const n = Math.round(Math.abs(v)); return `<div class="${n ? (v > 0 ? 'up' : 'down') : 'dim'}"><b>${n ? (v > 0 ? '+' : '\u2212') + n + '%' : '\u00b10'}</b>${what}</div>`; };
+  return `<div class="verdict v-${c.verdict}"><b>${mark} ${word}</b><span>${GEAR[i.slot].name}</span></div>
+    <div class="two">${pct(c.damage, 'damage')}${pct(c.survival, 'survival')}</div>
+    ${c.gains ? `<div class="power"><b>New power</b> ${esc(c.gains.text)}${g.bar.levels[c.gains.skill] ? '' : ` <span class="dim">(${SKILL[c.gains.skill].name} not learned)</span>`}</div>` : ''}
+    ${c.loses ? `<div class="power gone"><b>Loses</b> ${esc(c.loses.text)}</div>` : ''}
+    <ul>${show.map((l) => `<li class="${l.good === null ? 'twist' : l.good ? 'up' : 'down'}">${esc(l.text)}</li>`).join('')}${c.lines.length > show.length ? `<li class="dim">and ${c.lines.length - show.length} smaller</li>` : ''}</ul>
+    <div class="pair"><span class="${i.rarity}">${esc(i.name)}</span>${old ? ` for <span class="${old.rarity}">${esc(old.name)}</span>` : ''}</div>
+    <div class="take"><kbd>G</kbd> swap</div>`;
 }
 
 export class Hud implements GameUi {
@@ -62,7 +75,7 @@ export class Hud implements GameUi {
   private cur: Offer[] = []; private banning = false; private openAt = 0;
   private map: CanvasRenderingContext2D; private globe: CanvasRenderingContext2D;
   private drag: { from: number; ghost: HTMLElement } | null = null;
-  private frame = 0; private hpShown = 1; private near: Drop | null = null; private place = ''; private v = new THREE.Vector3();
+  private frame = 0; private hpShown = 1; private near: Drop | null = null; private nearRev = -1; private place = ''; private v = new THREE.Vector3();
   private levelup = el('div', { id: 'levelup', className: 'screen hidden' });
 
   constructor(private host: HTMLElement) {
@@ -74,7 +87,7 @@ export class Hud implements GameUi {
       <div id="boss" class="hidden"><b></b><div><u></u><i></i></div></div>
       <canvas id="map" width="380" height="380"></canvas><div id="place"></div>
       <div id="relics"></div><div id="toasts"></div><div id="ban"></div><div id="labels"></div>
-      <div id="compare" class="panel item hidden"></div><div id="tip" class="panel hidden"></div><div id="fps" class="hidden"></div>`;
+      <div id="compare" class="item hidden"></div><div id="tip" class="panel hidden"></div><div id="fps" class="hidden"></div>`;
     for (const id of ['globe', 'dodge', 'buffs', 'lvl', 'bar', 'xp', 'clock', 'boss', 'map', 'place', 'relics', 'toasts', 'ban', 'labels', 'compare', 'tip', 'fps']) this.$[id] = this.root.querySelector('#' + id)!;
     this.map = (this.$.map as HTMLCanvasElement).getContext('2d')!;
     this.globe = this.$.globe.querySelector('canvas')!.getContext('2d')!;
@@ -85,26 +98,28 @@ export class Hud implements GameUi {
   }
 
   private makeSlot(i: number) {
-    const r = el('div', { className: 'slot' + (i < 0 ? ' lmb' : '') }, `<div class="ic"></div><div class="cd"></div><img class="fr" src="${BASE}ui/ui_slot.webp" alt=""><div class="sec"></div><div class="lv"></div><div class="stock"></div><div class="key">${i < 0 ? 'Left click' : { RMB: 'Right', MMB: 'Middle' }[SLOTS[i] as string] ?? SLOTS[i]}</div>`);
+    const r = el('div', { className: 'slot' + (i < 0 ? ' lmb' : '') }, `<div class="ic"></div><div class="cd"></div><img class="fr" src="${BASE}ui/ui_slot.webp" alt=""><div class="sec"></div><div class="lv"></div><div class="stock"></div><div class="key">${i < 0 ? 'Left click' : keyName(i)}</div>`);
     const q = (c: string) => r.querySelector(c) as HTMLElement;
     this.slots.push({ root: r, ic: q('.ic'), cd: q('.cd'), sec: q('.sec'), lv: q('.lv'), stock: q('.stock'), was: true, sig: '' });
     this.$.bar.append(r);
     r.addEventListener('mouseenter', () => { if (this.drag && i >= 0) r.classList.add('over'); else this.slotTip(i, r); });
     r.addEventListener('mouseleave', () => { r.classList.remove('over'); this.$.tip.classList.add('hidden'); });
-    r.addEventListener('mousedown', (e) => {
-      if (i < 0 || e.button || !this.g.bar.slots[i]) return;
-      const ghost = el('div', { style: `position:fixed;width:56px;height:56px;pointer-events:none;z-index:20;opacity:.9;border:1px solid var(--gold);background:url(${icon('sk_' + this.g.bar.slots[i])}) center/cover;left:${e.clientX - 28}px;top:${e.clientY - 28}px` });
-      document.body.append(ghost);
-      this.drag = { from: i, ghost };
-      this.$.tip.classList.add('hidden');
-    });
+    r.addEventListener('mousedown', (e) => { if (i >= 0) this.grab(e, i); });
     r.dataset.slot = String(i);
+  }
+  /** Start dragging the skill in slot `i`, from the hotbar or the pause screen. */
+  private grab(e: MouseEvent, i: number) {
+    if (e.button || !this.g.bar.slots[i]) return;
+    const ghost = el('div', { style: `position:fixed;width:56px;height:56px;pointer-events:none;z-index:20;opacity:.9;border:1px solid var(--gold);background:url(${icon('sk_' + this.g.bar.slots[i])}) center/cover;left:${e.clientX - 28}px;top:${e.clientY - 28}px` });
+    document.body.append(ghost);
+    this.drag = { from: i, ghost };
+    this.$.tip.classList.add('hidden');
   }
   private drop(e: MouseEvent) {
     if (!this.drag) return;
-    const to = (e.target as HTMLElement).closest?.('.slot') as HTMLElement | null;
+    const to = (e.target as HTMLElement).closest?.('[data-slot]') as HTMLElement | null;
     this.drag.ghost.remove();
-    if (to && +to.dataset.slot! >= 0) { this.g.bar.swap(this.drag.from, +to.dataset.slot!); this.hotbar(); }
+    if (to && +to.dataset.slot! >= 0) { this.g.bar.swap(this.drag.from, +to.dataset.slot!); this.hotbar(); this.fillSheet(); }
     this.drag = null;
     this.root.querySelectorAll('.over').forEach((o) => o.classList.remove('over'));
   }
@@ -116,7 +131,7 @@ export class Hud implements GameUi {
       const d = SKILL[id!], lv = g.bar.levels[id!], bonus = castParams(g, id!).lv - lv, { p } = castParams(g, id!);
       t.innerHTML = `<h3>${d.name}</h3><div class="tags">Level ${lv}${bonus ? ` <span class="magic">+${bonus}</span>` : ''} &middot; ${d.tags.join(', ')}</div><div>${esc(d.desc)}</div>
         <div class="kind" style="color:var(--dim)">${p.m ? `${Math.round(p.m * 100)}% weapon damage` : ''}${p.cd ? ` &middot; ${(p.cd / (1 + g.s.cdr / 100)).toFixed(1)}s cooldown` : ''}</div>
-        ${lv < MAX_LEVEL ? `<div class="next">Next: ${esc(d.up[lv - 1].t)}</div>` : '<div class="next">Mastered</div>'}<div style="color:var(--dim);font-size:13px">Drag to another slot to rebind</div>`;
+        ${lv < MAX_LEVEL ? `<div class="next">Next: ${esc(d.up[lv - 1].t)}</div>` : '<div class="next">Mastered</div>'}<div class="dim" style="font-size:13px">Drag to another slot to rebind</div>`;
     }
     t.classList.remove('hidden');
     const b = at.getBoundingClientRect();
@@ -143,11 +158,10 @@ export class Hud implements GameUi {
     this.slots.forEach((s, k) => {
       const id = k ? g.bar.slots[k - 1] : null, sig = k ? `${id}:${id && g.bar.levels[id]}` : String(g.weapon.uid);
       s.root.classList.toggle('empty', k > 0 && !id);
-      s.ic.style.backgroundImage = k ? (id ? `url(${icon('sk_' + id)})` : '') : `url(${weaponIcon(g.weapon)})`;
-      if (s.sig && s.sig !== sig && !s.sig.startsWith('null')) { /* level or swap */ }
+      s.ic.style.backgroundImage = k ? (id ? `url(${icon('sk_' + id)})` : '') : `url(${itemIcon(g.weapon)})`;
       if (s.sig && s.sig !== sig && (k === 0 || id)) { s.root.classList.remove('fresh'); void s.root.offsetWidth; s.root.classList.add('fresh'); }
       s.sig = sig;
-      const lv = id ? g.bar.levels[id] : 0, bonus = id ? skillBonus(g.weapon, id) + g.s.allSkills : 0;
+      const lv = id ? g.bar.levels[id] : 0, bonus = id ? skillBonus(g.gear, id) + g.s.allSkills : 0;
       s.lv.textContent = id ? String(lv + bonus) : ''; s.lv.style.color = bonus ? 'var(--magic)' : '';
       if (!id) { s.cd.style.setProperty('--a', '0deg'); s.sec.textContent = s.stock.textContent = ''; }
     });
@@ -181,11 +195,11 @@ export class Hud implements GameUi {
       const c = el('button', { className: 'panel card' });
       if (x.kind === 'boon') c.innerHTML = `<div class="num">${i + 1}</div><div class="pic" style="background-image:url(${icon('ui_gold')})"></div><h2>${x.boon.name}</h2><div class="lvl upg">Boon</div><p>${x.boon.text}</p>`;
       else {
-        const d = SKILL[x.id], big_ = x.level === 4 || x.level === MAX_LEVEL, leg = g.weapon.legendary?.skill === x.id, slot = g.bar.slots.indexOf(null);
+        const d = SKILL[x.id], big_ = x.level === 4 || x.level === MAX_LEVEL, leg = worn(g.gear).find((w) => w.legendary?.skill === x.id), slot = g.bar.slots.indexOf(null);
         c.innerHTML = `<div class="num">${i + 1}</div><div class="pic" style="background-image:url(${icon('sk_' + x.id)})"></div><h2>${d.name}</h2>
           <div class="lvl ${x.kind === 'new' ? 'new' : 'upg'}">${x.kind === 'new' ? `New skill &middot; binds to ${{ RMB: 'right click', MMB: 'middle click' }[SLOTS[slot] as string] ?? SLOTS[slot]}` : `Level ${x.level - 1} &rarr; ${x.level}`}</div>
-          <div class="pips">${Array.from({ length: MAX_LEVEL }, (_, k) => `<i class="${k < x.level - 1 ? 'on' : k === x.level - 1 ? 'nx' : ''}"></i>`).join('')}</div>
-          <p class="${big_ ? 'big' : ''}">${esc(offerText(x))}</p><div class="tags">${d.tags.join(' &middot; ')}</div>${leg ? `<div class="syn">Empowered by ${esc(g.weapon.name)}</div>` : ''}`;
+          ${pips(x.level - 1, true)}
+          <p class="${big_ ? 'big' : ''}">${esc(offerText(x))}</p><div class="tags">${d.tags.join(' &middot; ')}</div>${leg ? `<div class="syn">Empowered by ${esc(leg.name)}</div>` : ''}`;
       }
       c.addEventListener('click', () => this.pick(i));
       c.addEventListener('mouseenter', () => g.sfx('hover', 0.25));
@@ -261,24 +275,34 @@ export class Hud implements GameUi {
     for (const d of [...g.field.drops].sort((a, b) => b.z - a.z)) {
       let l = this.labels.get(d);
       if (!l) {
-        l = el('div', { className: `label ${d.w.rarity}` }, esc(d.w.name));
+        l = el('div');
         l.addEventListener('mousedown', (e) => { e.stopPropagation(); g.field.take(d); });
         this.$.labels.append(l); this.labels.set(d, l);
+      }
+      const near = d === g.field.near, sig = `${d.rev}${near}`;
+      if (l.dataset.sig !== sig) {
+        // Arrows say from a distance whether an item is worth walking to. Worse ones shrink to a mark until they are underfoot.
+        const bare = !g.gear[d.i.slot], junk = isJunk(d.cmp) && !near, v = bare ? 'upgrade' : d.cmp.verdict;
+        l.dataset.sig = sig;
+        l.className = `label ${d.i.rarity}${near ? ' near' : ''}${junk ? ' junk' : ''}`;
+        l.innerHTML = junk ? '' : `<i class="v-${v}">${v === 'even' ? '' : VERDICT[v][0]}</i>${esc(d.i.name)}`;
       }
       this.v.set(d.x, 0.9, d.z).project(cam);
       const x = (this.v.x * 0.5 + 0.5) * innerWidth;
       let y = (-this.v.y * 0.5 + 0.5) * innerHeight;
-      const off = Math.abs(this.v.x) > 1.05 || Math.abs(this.v.y) > 1.05, w = l.offsetWidth || 120;
+      const off = Math.abs(this.v.x) > 1.05 || Math.abs(this.v.y) > 1.05, w = l.offsetWidth || 12;
       for (let k = 0; k < 6; k++) { const o = placed.find((q) => Math.abs(q.x - x) < (q.w + w) / 2 && Math.abs(q.y - y) < 26); if (!o) break; y = o.y - 27; }
       placed.push({ x, y, w });
       l.style.display = off ? 'none' : ''; l.style.transform = `translate(${(x - w / 2).toFixed(0)}px, ${(y - 14).toFixed(0)}px)`;
-      l.classList.toggle('near', d === g.field.near);
     }
     const n = g.field.near;
-    if (n !== this.near) {
-      this.near = n;
-      this.$.compare.classList.toggle('hidden', !n);
-      if (n) { this.$.compare.innerHTML = `${itemHtml(g, n.w, g.weapon)}<div class="worn"><span style="color:var(--dim)">Equipped</span>${itemHtml(g, g.weapon)}</div><div class="take">[G] or click its name to equip</div>`; if (!n.seen) { n.seen = true; g.sfx('hover', 0.4); } }
+    if (n !== this.near || (n && n.rev !== this.nearRev)) {
+      const box = this.$.compare;
+      // Beside the hero, on the item's side. It keeps that side while shown, so the text never jumps.
+      if (n && !this.near) box.classList.toggle('left', n.x < g.p.x);
+      this.near = n; this.nearRev = n?.rev ?? -1;
+      box.classList.toggle('hidden', !n);
+      if (n) { box.innerHTML = compareHtml(g, n.i, n.cmp); if (!n.seen) { n.seen = true; g.sfx('hover', 0.4); } }
     }
   }
 
@@ -314,17 +338,49 @@ export class Hud implements GameUi {
     const dot = (x: number, z: number, r: number, col: string, ring = false) => { c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.arc(X(x), X(z), r, 0, 7); c.fill(); if (ring) c.stroke(); };
     for (const s of g.field.shrines) if (!s.used) { const q = SHRINES[s.kind].color; c.fillStyle = `rgb(${q.map((v) => Math.min(255, v * 110)).join(',')})`; c.save(); c.translate(X(s.x), X(s.z)); c.rotate(Math.PI / 4); c.fillRect(-6, -6, 12, 12); c.strokeStyle = '#000'; c.strokeRect(-6, -6, 12, 12); c.restore(); }
     for (const q of g.field.chests) { c.fillStyle = q.grand ? '#c06bff' : '#e8b24a'; c.fillRect(X(q.x) - 6, X(q.z) - 5, 12, 10); c.strokeStyle = '#000'; c.lineWidth = 2; c.strokeRect(X(q.x) - 6, X(q.z) - 5, 12, 10); }
-    for (const d of g.field.drops) dot(d.x, d.z, d.w.rarity === 'legendary' ? 7 : 4, { common: '#c9c5bb', magic: '#8aa6ff', rare: '#ffe066', legendary: '#ff8a2a' }[d.w.rarity], true);
+    for (const d of g.field.drops) if (!isJunk(d.cmp)) dot(d.x, d.z, d.i.legendary ? 7 : 4, { common: '#c9c5bb', magic: '#8aa6ff', rare: '#ffe066', legendary: '#ff8a2a' }[d.i.rarity], true);
     for (const e of g.horde.list) if (e.alive && (e.boss || e.elite)) dot(e.x, e.z, e.boss ? 10 : 6, e.boss ? '#ff2a1a' : '#ff7a4a', true);
     c.translate(X(g.p.x), X(g.p.z)); c.rotate(Math.PI - g.hero.yaw);
     c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -11); c.lineTo(7, 8); c.lineTo(0, 4); c.lineTo(-7, 8); c.closePath(); c.fill(); c.stroke();
     c.restore();
   }
 
-  /** Skills, relics and weapon as a block of icons for the pause and end screens. */
+  // ------------------------------------------------------------ pause and end screens
+  private sheetEl = el('div', { className: 'sheet' });
+  /** Gear, skills and totals for the pause screen. Skills can be dragged to other keys. */
+  sheet() { this.fillSheet(); return this.sheetEl; }
+  fillSheet() {
+    const g = this.g, s = g.s, S = this.sheetEl, w = g.weapon, near = g.field.near, stand = statsOf(g.build);
+    const gear = GEAR_SLOTS.map((k) => { const i = g.gear[k]; return i ? `<div class="gear item ${k}"><img src="${itemIcon(i)}" alt=""><div>${itemHtml(g, i)}</div></div>`
+      : `<div class="gear item none"><img src="${icon(k === 'amulet' || k === 'ring' ? `it_${k}_1` : `it_${k}_${MATERIAL[g.cls]}_1`)}" alt=""><div><h3>${GEAR[k].name}</h3><div class="kind">Empty. ${GEAR[k].about}</div></div></div>`; }).join('');
+    const skills = g.bar.slots.map((id, i) => {
+      if (!id) return `<div class="skill none" data-slot="${i}"><span class="ic"></span><div><kbd>${keyName(i)}</kbd> <span class="dim">Empty</span></div></div>`;
+      const d = SKILL[id], lv = g.bar.levels[id], c = castParams(g, id), p = c.p, up = c.lv - lv, cd = p.cd / (1 + s.cdr / 100);
+      const facts = [p.m ? `hits for ${big(averageHit(s, w, { mult: p.m, elem: d.elem, tags: d.tags }))}` : '', cd ? `${cd.toFixed(1)}s cooldown` : '', d.tags.includes('area') && p.r ? `${p.r.toFixed(1)}m reach` : '', d.tags.includes('duration') && p.d ? `lasts ${p.d.toFixed(1)}s` : ''].filter(Boolean);
+      return `<div class="skill" data-slot="${i}"><img class="ic" src="${icon('sk_' + id)}" alt="" draggable="false"><div><h3>${d.name}</h3><kbd>${keyName(i)}</kbd><span class="lvl">Level ${lv}${up ? ` <span class="magic">+${up}</span>` : ''}</span>${pips(lv)}
+        <p>${esc(d.desc)}</p><div class="facts">${facts.join(' &middot; ')}</div><div class="next">${lv < MAX_LEVEL ? `Next: ${esc(d.up[lv - 1].t)}` : 'Mastered'}</div></div></div>`;
+    }).join('');
+    const row = (n: string, v: string | number, show: unknown = v) => (show ? `<dt>${n}</dt><dd>${v}</dd>` : ''), pc = (n: string, v: number) => row(n, `${v > 0 ? '+' : ''}${Math.round(v)}%`, Math.round(v));
+    const totals = `<div class="two big"><div><b>${big(damageRating(g.build, stand))}</b>damage</div><div><b>${big(survivalRating(g.build, stand))}</b>survival</div></div>
+      <dl>${row('Life', `${Math.ceil(g.p.hp)} / ${Math.round(g.p.max)}`)}${row('Armour', `${Math.round(s.armour)} (${Math.round(armourCut(s.armour) * 100)}% less damage taken)`, s.armour)}${row('Life per second', (1.2 + s.regen + g.p.max * 0.004).toFixed(1))}${row('Life per kill', s.onKill.toFixed(1), s.onKill)}${row('Leech', s.leech.toFixed(1) + '%', s.leech)}${pc('Movement speed', s.move)}${pc('Dodge recovery', s.dodge)}
+      ${pc('Damage', s.dmg)}${pc('More damage', s.more)}${pc('Physical damage', s.phys)}${pc('Fire damage', s.fire)}${pc('Cold damage', s.cold)}${pc('Lightning damage', s.lightning)}${pc('Poison damage', s.poison)}${pc('Melee damage', s.melee)}${pc('Projectile damage', s.projectile)}${pc('Area damage', s.area)}${pc('Summon damage', s.summon)}${pc('Ailment damage', s.ailment)}
+      ${pc('Attack and cast speed', s.aspd)}${pc('Cooldown recovery', s.cdr)}${row('Critical chance', `${Math.min(100, Math.round(w.crit + s.crit))}%`)}${row('Critical damage', `\u00d7${(1.5 + s.critMult / 100).toFixed(2)}`)}${pc('Area of effect', s.aoe)}${pc('Skill duration', s.duration)}${row('Extra projectiles', s.proj)}${row('Extra pierce', s.pierce)}${pc('Skill repeat chance', s.echo)}
+      ${pc('Chance to bleed', s.cBleed)}${pc('Chance to ignite', s.cIgnite)}${pc('Chance to chill', s.cChill)}${pc('Chance to shock', s.cShock)}${pc('Chance to poison', s.cPoison)}${pc('Luck', s.luck)}${pc('Experience', s.xp)}${pc('Pickup radius', s.pickup)}</dl>`;
+    const relics = Object.entries(g.relics).map(([id, n]) => `<li><img src="${icon('rl_' + id)}" alt=""><span><b class="${RELIC[id].rarity}">${esc(RELIC[id].name)}${n > 1 ? ` &times;${n}` : ''}</b>${esc(RELIC[id].text)}</span></li>`).join('');
+    S.innerHTML = `<section class="gears"><h2>Worn</h2>${near ? `<div class="feet"><div class="item">${itemHtml(g, near.i)}</div><div class="item">${compareHtml(g, near.i, near.cmp)}</div></div>` : ''}<div class="grid">${gear}</div></section>
+      <section class="skills"><h2>Skills <small>drag to change keys</small></h2>${skills}</section>
+      <section class="totals"><h2>Totals</h2>${totals}${relics ? `<h2>Relics</h2><ul class="relics">${relics}</ul>` : ''}</section>`;
+    S.querySelectorAll<HTMLElement>('.skill').forEach((r) => {
+      r.addEventListener('mousedown', (e) => { e.preventDefault(); this.grab(e, +r.dataset.slot!); });
+      r.addEventListener('mouseenter', () => { if (this.drag) r.classList.add('over'); });
+      r.addEventListener('mouseleave', () => r.classList.remove('over'));
+    });
+  }
+  /** Gear, skills and relics as rows of icons for the end screen. */
   build(): string {
     const g = this.g;
-    return `<div class="build"><div><img src="${weaponIcon(g.weapon)}" alt=""><span class="${g.weapon.rarity}">${g.weapon.rarity}</span></div>${g.bar.slots.map((id) => (id ? `<div><img src="${icon('sk_' + id)}" title="${SKILL[id].name}" alt="">${g.bar.levels[id]}</div>` : '')).join('')}</div>
+    return `<div class="build">${worn(g.gear).map((i) => `<div><img class="${i.rarity}" src="${itemIcon(i)}" title="${esc(i.name)}: ${esc(bonuses(i).join(', '))}" alt=""></div>`).join('')}</div>
+      <div class="build">${g.bar.slots.map((id) => (id ? `<div><img src="${icon('sk_' + id)}" title="${SKILL[id].name}" alt="">${g.bar.levels[id]}</div>` : '')).join('')}</div>
       ${Object.keys(g.relics).length ? `<div class="build">${Object.entries(g.relics).map(([id, n]) => `<div style="width:42px"><img style="width:42px;height:42px" src="${icon('rl_' + id)}" title="${esc(RELIC[id].name)}: ${esc(RELIC[id].text)}" alt="">${n > 1 ? '&times;' + n : ''}</div>`).join('')}</div>` : ''}`;
   }
 }

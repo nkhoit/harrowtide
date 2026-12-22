@@ -16,7 +16,7 @@ export interface Stats {
   more: number;
   aspd: number; cdr: number; crit: number; critMult: number;
   aoe: number; proj: number; pierce: number; duration: number;
-  life: number; regen: number; armour: number; leech: number; onKill: number; move: number;
+  life: number; regen: number; armour: number; leech: number; onKill: number; move: number; dodge: number;
   pickup: number; xp: number; luck: number;
   cBleed: number; cIgnite: number; cChill: number; cShock: number; cPoison: number; ailment: number;
   echo: number; allSkills: number;
@@ -26,7 +26,7 @@ export type Mods = Partial<Stats>;
 
 export const ZERO: Stats = {
   dmg: 0, phys: 0, fire: 0, cold: 0, lightning: 0, poison: 0, melee: 0, projectile: 0, area: 0, spell: 0, summon: 0, more: 0,
-  aspd: 0, cdr: 0, crit: 0, critMult: 0, aoe: 0, proj: 0, pierce: 0, duration: 0, life: 0, regen: 0, armour: 0, leech: 0, onKill: 0, move: 0,
+  aspd: 0, cdr: 0, crit: 0, critMult: 0, aoe: 0, proj: 0, pierce: 0, duration: 0, life: 0, regen: 0, armour: 0, leech: 0, onKill: 0, move: 0, dodge: 0,
   pickup: 0, xp: 0, luck: 0, cBleed: 0, cIgnite: 0, cChill: 0, cShock: 0, cPoison: 0, ailment: 0, echo: 0, allSkills: 0,
 };
 

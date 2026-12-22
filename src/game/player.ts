@@ -1,5 +1,4 @@
 import { SKILL } from '../data/skills';
-import { WEAPONS } from '../data/items';
 import { COL, T } from '../engine/fx';
 import type { Input } from '../engine/input';
 import { FIRE, basicAttack, castParams, crystal, trail, type Cast } from './casts';
@@ -8,6 +7,7 @@ import type { Game } from './game';
 import { CLASS_INFO } from './game';
 import { Hero, type Cut } from './hero';
 import { SLOTS } from './levelup';
+import { attackOf } from './loot';
 
 const R = Math.random;
 interface Act { id: string; t: number; dur: number; at: number; fired: boolean; move: number; chan: boolean }
@@ -45,7 +45,7 @@ export class Player {
     const g = this.g, I = this.input;
     for (const k of ['safe', 'hitGap', 'chill'] as const) this[k] = Math.max(0, this[k] - dt);
     if (this.veil > 0) { this.veil -= dt; this.hero.ghost = 1; if (this.veil <= 0) this.hero.ghost = 0; } else { this.ghost.x = this.x; this.ghost.z = this.z; }
-    if (this.dodges < 2 && (this.dodgeT -= dt) <= 0) { this.dodges++; this.dodgeT = 2; }
+    if (this.dodges < 2 && (this.dodgeT -= dt * (1 + g.s.dodge / 100)) <= 0) { this.dodges++; this.dodgeT = 2; }
     for (const id in this.cool) { const c = this.cool[id]; if (c.n > 0 && (c.t -= dt) <= 0) { c.n--; c.t = c.n ? cooldownOf(castParams(g, id).p.cd, g.s) : 0; } }
     if (this.hp > 0 && g.phase === 'play') { this.hp = Math.min(this.max, this.hp + (1.2 + g.s.regen + this.max * 0.004) * dt); this.control(dt, I); }
     else { this.vx = this.vz = 0; }
@@ -108,10 +108,10 @@ export class Player {
       return;
     }
     if (!this.act && I.held('LMB') && !I.overUi) {
-      const w = WEAPONS[g.weapon.type], dur = 1 / (g.weapon.aps * (1 + g.s.aspd / 100));
+      const w = attackOf(g.weapon), dur = 1 / (g.weapon.aps * (1 + g.s.aspd / 100));
       if (g.time - this.lastFight > dur + 0.15) this.swing = 0; // a rested fighter opens with the first cut
       const clip = w.anims[this.swing % w.anims.length], { hit, from } = this.hero.strike(clip, dur);
-      this.cut = w.pattern === 'arc' ? trail(g, w.range * (1 + g.s.aoe / 100)) : null;
+      this.cut = w.pattern === 'arc' || w.pattern === 'fling' ? trail(g, w.range * (1 + g.s.aoe / 100)) : null;
       const at = Math.min(dur * 0.9, this.cut ? from : hit);
       this.act = { id: 'attack', t: 0, dur, at, fired: false, move: w.weight > 0.7 ? 0.5 : 0.68, chan: false };
       this.lastFight = g.time;

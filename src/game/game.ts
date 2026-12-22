@@ -4,18 +4,20 @@ import type { Audio } from '../engine/audio';
 import { Crowd } from '../engine/crowd';
 import { COL, D, Fx, T, type FxShape, type RGB } from '../engine/fx';
 import type { View } from '../engine/view';
-import { RELIC, STARTER, WEAPONS, type RelicDef } from '../data/items';
+import { CLASS_INFO } from '../data/classes';
+import { RELIC, WEAPONS, type RelicDef } from '../data/items';
 import { classSkills, SKILL } from '../data/skills';
 import { Arsenal, type Zone } from './arsenal';
 import { BossAI } from './boss';
+import { maxLife, statsOf, swap, type Build } from './build';
 import { castParams, ruptureBurst } from './casts';
-import { resolveHit, type HitSpec } from './damage';
+import { armourCut, resolveHit, type HitSpec } from './damage';
 import { Director } from './director';
 import { Field } from './field';
 import { Horde, type Enemy } from './horde';
 import { Hotbar, rollOffers, xpForLevel, type Offer } from './levelup';
-import { relicMods, rollWeapon, weaponMods, type Weapon } from './loot';
 import type { Cut } from './hero';
+import { rollItem, worn, type Item, type Loadout, type Weapon } from './loot';
 import { GameMap } from './map';
 import { Player } from './player';
 import { addMods, makeRng, ZERO, type Ailment, type ClassId, type Elem, type Mods, type Rng, type Stats } from './types';
@@ -34,13 +36,6 @@ export interface GameUi {
   relic(r: RelicDef, count: number): void; loot(): void; ended(won: boolean): void; hotbar(): void; slotFull?(): void;
 }
 
-export const CLASS_INFO: Record<ClassId, { name: string; blurb: string; trait: string; base: Mods; start: string; hp: number; speed: number }> = {
-  warrior: { name: 'Warrior', blurb: 'Breaks the line, then the ground under it. Slow, heavy, hard to kill.', trait: '+25% life, +25 armour', base: { life: 25, armour: 25 }, start: 'reave', hp: 130, speed: 5.9 },
-  wizard: { name: 'Wizard', blurb: 'Fire, frost and lightning, thrown from a safe distance that never stays safe.', trait: '+20% area, +10% cooldown recovery, +60% pickup radius', base: { aoe: 20, cdr: 10, pickup: 60 }, start: 'pyre', hp: 112, speed: 5.9 },
-  monk: { name: 'Monk', blurb: 'Never still. Dashes in, strikes twenty times, is gone.', trait: '+12% attack speed, +8% movement, +25 armour', base: { aspd: 12, move: 8, armour: 25 }, start: 'fists', hp: 140, speed: 6.1 },
-  hunter: { name: 'Hunter', blurb: 'Arrows, traps and wolves. Everything dies walking toward her.', trait: 'Projectiles pierce one more, +25% critical damage, +60% pickup radius', base: { pierce: 1, critMult: 25, pickup: 60 }, start: 'volley', hp: 108, speed: 6.1 },
-  thief: { name: 'Thief', blurb: 'Knives, venom and shadows. Fragile, until nothing is left to hit her.', trait: '+8% critical chance, +10% movement, 1 life per kill', base: { crit: 8, move: 10, onKill: 1 }, start: 'knives', hp: 115, speed: 6.2 },
-};
 const R = Math.random;
 const NUM: Record<Elem, RGB> = { phys: [1, 0.94, 0.84], fire: [1.0, 0.5, 0.16], cold: [0.5, 0.82, 1.0], lightning: [0.78, 0.72, 1.0], poison: [0.55, 0.95, 0.3] };
 
@@ -51,7 +46,10 @@ export class Game {
   killer = ''; hurtBy: Record<string, number> = {};
   s: Stats = { ...ZERO };
   bar = new Hotbar();
-  weapon: Weapon;
+  gear: Loadout;
+  /** Counts changes to gear, skills and relics, so the HUD knows when comparisons are stale. */
+  buildRev = 0;
+  private powers = new Set<string>();
   relics: Record<string, number> = {};
   boons: Mods[] = [];
   buffs = new Map<string, Buff>();
@@ -74,7 +72,7 @@ export class Game {
     this.fx.clear();
     this.map = new GameMap(assets, seed);
     view.scene.add(this.map.group);
-    this.weapon = rollWeapon(this.rng, cls, 1, 'common', [], STARTER[cls]);
+    this.gear = { weapon: rollItem(this.rng, { cls, ilvl: 1, rarity: 'common', slot: 'weapon' }) as Weapon };
     this.bar.take(CLASS_INFO[cls].start);
     this.horde = new Horde(this);
     this.arms = new Arsenal(this);
@@ -87,30 +85,35 @@ export class Game {
     view.focus.set(0, 0, 0);
   }
   get hero() { return this.p.hero; }
-  has(id: string) { return this.weapon.legendary?.id === id; }
+  get weapon() { return this.gear.weapon; }
+  get build(): Build { return { cls: this.cls, level: this.level, kills: this.kills, gear: this.gear, relics: this.relics, boons: this.boons, levels: this.bar.levels }; }
+  has(id: string) { return this.powers.has(id); }
   sfx(name: string, vol = 1, rate = 1, x?: number) { this.audio.play(name, vol, rate, x === undefined ? 0 : (x - this.p.x) / 14); }
 
   // ---------------------------------------------------------------- stats
   refreshStats() {
-    const s: Stats = { ...ZERO };
-    addMods(s, CLASS_INFO[this.cls].base);
-    addMods(s, weaponMods(this.weapon));
-    relicMods(this.relics, s);
-    for (const b of this.boons) addMods(s, b);
+    const s = statsOf(this.build);
     for (const b of this.buffs.values()) addMods(s, b.mods);
     const n = this.relics, miss = this.p ? 1 - this.p.hp / this.p.max : 0;
     if (n.idol) s.dmg += 35 * n.idol * miss;
-    if (n.ledger) s.dmg += n.ledger * Math.floor(this.kills / 50);
     if (n.drum) { s.aspd += Math.min(20, this.drum) * n.drum; s.move += Math.min(20, this.drum) * 0.5 * n.drum; }
     s.move = Math.min(70, s.move);
     this.s = s;
     if (this.p) {
-      const max = CLASS_INFO[this.cls].hp * (1 + s.life / 100) * (1 + this.level * 0.022);
+      const max = maxLife(this, s);
       if (max > this.p.max) this.p.hp += max - this.p.max;
       this.p.max = max; this.p.hp = Math.min(max, this.p.hp);
     }
   }
-  equip(w: Weapon) { this.weapon = w; this.p.hero.equip(w.type, w.rarity); this.p.swing = 0; this.refreshStats(); this.ui.hotbar(); }
+  equip(i: Item) {
+    // Keep the same share of life, or swapping a +life piece on and off would heal.
+    const share = this.p.hp / this.p.max;
+    this.gear = swap(this.gear, i);
+    this.powers = new Set(worn(this.gear).flatMap((w) => w.legendary?.id ?? []));
+    if (i.slot === 'weapon') { this.p.hero.equip(i.type, i.rarity); this.p.swing = 0; }
+    this.refreshStats(); this.p.hp = share * this.p.max;
+    this.buildRev++; this.ui.hotbar();
+  }
   buff(id: string, d: number, mods: Mods, aura?: RGB) { this.buffs.set(id, { t: d, d, mods, aura }); this.refreshStats(); }
   heal(n: number) { if (this.p.hp > 0) this.p.hp = Math.min(this.p.max, this.p.hp + n); }
   /** Shorten running cooldowns: all but `except`, or only `only`. */
@@ -370,7 +373,7 @@ export class Game {
     if (p.hp <= 0 || this.phase !== 'play') return;
     if (p.safe > 0) { p.absorbed += dmg; return; }
     if (p.hitGap > 0 && weight < 0.6) return;
-    let d = dmg * (0.9 + R() * 0.2) * (1 - this.s.armour / (this.s.armour + 90));
+    let d = dmg * (0.9 + R() * 0.2) * (1 - armourCut(this.s.armour));
     if (p.act?.id === 'ironstorm' && castParams(this, 'ironstorm').p.d) d *= 0.7;
     const by = src ? (src.elite ? src.elite.name + ' ' : '') + src.def.name : this.horde.bosses[0]?.def.name ?? 'a Tidecaller'; this.killer = by; this.hurtBy[src?.def.id ?? 'shot'] = (this.hurtBy[src?.def.id ?? 'shot'] ?? 0) + d;
     p.hp -= d; p.hitGap = 0.2; p.hero.flash = 1;
@@ -418,17 +421,17 @@ export class Game {
   }
   private openOffers() { this.phase = 'choose'; this.ui.offers(this.makeOffers()); }
   makeOffers(): Offer[] {
-    const leg = this.weapon.legendary?.skill;
-    return rollOffers(this.rng, this.cls, this.bar, { banished: this.banished, favour: leg && !this.bar.levels[leg] ? leg : undefined });
+    const favour = new Set(worn(this.gear).flatMap((i) => (i.legendary && !this.bar.levels[i.legendary.skill] ? i.legendary.skill : [])));
+    return rollOffers(this.rng, this.cls, this.bar, { banished: this.banished, favour });
   }
   choose(o: Offer) {
     if (o.kind === 'boon') this.boons.push(o.boon.mods);
     else { const slot = this.bar.take(o.id); if (slot < 0) return; if (o.kind === 'new') this.p.cool[o.id] = { t: 0, n: 0 }; }
     this.pending--; this.phase = 'play'; this.p.safe = Math.max(this.p.safe, 0.6);
-    this.refreshStats(); this.ui.hotbar(); this.sfx('pick', 0.8);
+    this.refreshStats(); this.buildRev++; this.ui.hotbar(); this.sfx('pick', 0.8);
     this.fx.ring(this.p.x, this.p.z, 0.3, 3, COL.gold, 0.4);
   }
-  addRelic(r: RelicDef) { this.relics[r.id] = (this.relics[r.id] ?? 0) + 1; this.refreshStats(); this.ui.relic(r, this.relics[r.id]); }
+  addRelic(r: RelicDef) { this.relics[r.id] = (this.relics[r.id] ?? 0) + 1; this.refreshStats(); this.buildRev++; this.ui.relic(r, this.relics[r.id]); }
 
   dispose() {
     this.arms.clear(); this.horde.clear(); this.field.dispose(); this.fx.clear(); this.map.dispose(); this.p.hero.dispose();
@@ -443,4 +446,4 @@ export function makeCrowds(a: Assets): Record<string, Crowd> {
   for (const id in caps) out[id] = new Crowd(a.models[id], a.clips[id].clips, caps[id], id === 'en_wraith' ? { transparent: true, opacity: 0.82 } : id === 'en_knight' || id === 'boss_king' ? { metalness: 0.35, roughness: 0.55 } : {});
   return out;
 }
-export { SKILL, classSkills, RELIC, WEAPONS };
+export { CLASS_INFO, SKILL, classSkills, RELIC, WEAPONS };

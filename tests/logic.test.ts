@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { WEAPONS } from '../src/data/items';
+import { AFFIX, CLASS_WEAPON, GEAR, GEAR_SLOTS, LEGENDARIES, TWISTS, WEAPONS, type GearSlot } from '../src/data/items';
 import { MAX_LEVEL, SKILL, SKILLS, classSkills, paramsAt } from '../src/data/skills';
-import { baseHit, cooldownOf, critChance, mitigate, resolveHit, weaponDps, type HitSpec, type Victim } from '../src/game/damage';
+import { SHOTS, SUPPORT, compare, damageRating, isJunk, judge, maxLife, skillParams, statsOf, survivalRating, swap, type Build } from '../src/game/build';
+import { armourCut, baseHit, cooldownOf, critChance, mitigate, resolveHit, type HitSpec, type Victim } from '../src/game/damage';
 import { Hotbar, SLOTS, rollOffers } from '../src/game/levelup';
-import { AFFIX_COUNT, baseDamage, classTags, relicMods, rollAffixes, rollRarity, rollRelic, rollWeapon, skillBonus, usableTypes, weaponMods } from '../src/game/loot';
-import { CLASS_IDS, ZERO, addMods, makeRng, type Rarity, type Stats } from '../src/game/types';
+import { AFFIX_COUNT, attackOf, baseDamage, classTags, itemMods, relicMods, rollItem, rollRarity, rollRelic, skillBonus, type Item, type Loadout, type Weapon } from '../src/game/loot';
+import { CLASS_IDS, ZERO, addMods, makeRng, type ClassId, type Mods, type Rarity, type Stats } from '../src/game/types';
 
 const fill = (bar: Hotbar, cls: 'warrior', n: number) => classSkills(cls).slice(0, n).forEach((s) => bar.take(s.id));
 
@@ -86,7 +87,7 @@ describe('level-up offers', () => {
       const has = (o: ReturnType<typeof rollOffers>, id: string) => o.some((x) => x.kind !== 'boon' && x.id === id);
       expect(has(rollOffers(makeRng(seed), 'warrior', bar, { banished: new Set(['gyre']) }), 'gyre')).toBe(false);
       plain += +has(rollOffers(makeRng(seed), 'warrior', bar), 'gyre');
-      favoured += +has(rollOffers(makeRng(seed), 'warrior', bar, { favour: 'gyre' }), 'gyre');
+      favoured += +has(rollOffers(makeRng(seed), 'warrior', bar, { favour: new Set(['gyre']) }), 'gyre');
     }
     expect(favoured).toBeGreaterThan(plain * 1.5);
   });
@@ -136,12 +137,7 @@ describe('damage', () => {
     expect(mitigate(10, 120) / 10).toBeLessThan(mitigate(1000, 120) / 1000);
     expect(mitigate(1, 1e9)).toBeCloseTo(0.2);
   });
-  it('rates weapons by speed and expected crit', () => {
-    const sword = { damage: 100, crit: 0, aps: 2 }, s: HitSpec = { mult: 1, elem: 'phys', tags: ['melee'] };
-    expect(weaponDps(st(), sword, s)).toBeCloseTo(200);
-    expect(weaponDps(st({ aspd: 50, crit: 50 }), sword, s)).toBeCloseTo(200 * 1.5 * 1.25);
-    expect(cooldownOf(6, st({ cdr: 50 }))).toBe(4);
-  });
+  it('shortens cooldowns with recovery', () => expect(cooldownOf(6, st({ cdr: 50 }))).toBe(4));
 });
 
 describe('modifiers', () => {
@@ -158,51 +154,79 @@ describe('modifiers', () => {
   });
 });
 
-describe('loot', () => {
-  const rarities: Rarity[] = ['common', 'magic', 'rare', 'legendary'];
-  it('rolls the right number of distinct, usable affixes for each rarity', () => {
-    for (const cls of CLASS_IDS) for (const r of rarities) for (let seed = 0; seed < 60; seed++) {
-      const w = rollWeapon(makeRng(seed), cls, 1 + (seed % 26), r), [lo, hi] = AFFIX_COUNT[r];
-      expect(w.rarity).toBe(r);
-      expect(w.affixes.length).toBeGreaterThanOrEqual(lo);
-      expect(w.affixes.length).toBeLessThanOrEqual(hi);
-      expect(new Set(w.affixes.map((a) => a.id)).size).toBe(w.affixes.length);
-      expect(WEAPONS[w.type].classes).toContain(cls);
-      expect(w.name).not.toMatch(/undefined|[#{}]/);
-      for (const a of w.affixes) { expect(a.text).not.toMatch(/undefined|[#{}]/); expect(a.value).toBeGreaterThan(0); if (a.stat === 'skill') expect(SKILL[a.skill!].cls).toBe(cls); }
+const RARITIES: Rarity[] = ['common', 'magic', 'rare', 'legendary'];
+const starter = (cls: ClassId): Build => ({ cls, level: 12, kills: 400, relics: {}, boons: [], levels: Object.fromEntries(classSkills(cls).slice(0, 4).map((s, i) => [s.id, i + 1])), gear: { weapon: rollItem(makeRng(1), { cls, ilvl: 5, rarity: 'magic', slot: 'weapon' }) as Weapon } });
+/** A hero with something in every slot. */
+const dressed = (cls: ClassId, seed: number, ilvl = 10): Build => {
+  const b = starter(cls), rng = makeRng(seed);
+  for (const slot of GEAR_SLOTS) b.gear = swap(b.gear, rollItem(rng, { cls, ilvl, rarity: RARITIES[Math.floor(rng() * 3)], slot, owned: Object.keys(b.levels) }));
+  return b;
+};
+
+describe('drops', () => {
+  it('only ever drops the one weapon type a class can use', () => {
+    for (const cls of CLASS_IDS) for (const rarity of RARITIES) for (let seed = 0; seed < 150; seed++) {
+      const i = rollItem(makeRng(seed), { cls, ilvl: 1 + (seed % 26), rarity });
+      if (i.slot !== 'weapon') continue;
+      expect(i.type).toBe(CLASS_WEAPON[cls]);
+      if (i.twist) expect(i.twist.type).toBe(i.type);
     }
   });
-  it('never rolls an element or tag the class cannot use', () => {
-    const tags = classTags('hunter');
-    for (let seed = 0; seed < 300; seed++) for (const a of rollAffixes(makeRng(seed), 4, 20, 'hunter', [], 'rare')) if (a.stat === 'poison') expect(tags.has('poison')).toBe(true);
-  });
-  it('gives legendaries a power for the class, leaning toward skills already learned', () => {
-    let owned = 0, blind = 0;
-    for (let seed = 0; seed < 400; seed++) {
-      const w = rollWeapon(makeRng(seed), 'thief', 10, 'legendary', ['blight']);
-      expect(w.legendary!.cls).toBe('thief');
-      expect(w.legendary!.types).toContain(w.type);
-      owned += +(w.legendary!.skill === 'blight');
-      blind += +(rollWeapon(makeRng(seed), 'thief', 10, 'legendary').legendary!.skill === 'blight');
+  it('rolls the right number of distinct affixes, each allowed in its slot and usable by the class', () => {
+    for (const cls of CLASS_IDS) for (const slot of GEAR_SLOTS) for (const rarity of RARITIES) for (let seed = 0; seed < 40; seed++) {
+      const i = rollItem(makeRng(seed), { cls, ilvl: 1 + (seed % 26), rarity, slot }), [lo, hi] = AFFIX_COUNT[i.rarity], extra = slot === 'weapon' && rarity !== 'common' ? 1 : 0;
+      expect(i.slot).toBe(slot);
+      expect(i.affixes.length).toBeGreaterThanOrEqual(lo + extra);
+      expect(i.affixes.length).toBeLessThanOrEqual(hi + extra);
+      expect(new Set(i.affixes.map((a) => a.id)).size).toBe(i.affixes.length);
+      expect(i.name).not.toMatch(/undefined|[#{}]/);
+      for (const a of i.affixes) {
+        expect(GEAR[slot].rolls[a.id], `${a.id} on ${slot}`).toBeGreaterThan(0);
+        if (AFFIX[a.id].tag) expect(classTags(cls)).toContain(AFFIX[a.id].tag);
+        expect(a.text).not.toMatch(/undefined|[#{}]/);
+        expect(a.value).toBeGreaterThan(0);
+        if (a.stat === 'skill') expect(SKILL[a.skill!].cls).toBe(cls);
+      }
     }
-    expect(owned).toBeGreaterThan(blind * 1.5);
   });
-  it('scales damage and affixes with item level', () => {
-    expect(baseDamage('axe', 20)).toBeGreaterThan(baseDamage('axe', 1) * 3);
-    const avg = (lvl: number) => { let t = 0, n = 0; for (let s = 0; s < 500; s++) for (const a of rollAffixes(makeRng(s), 4, lvl, 'warrior', [], 'magic')) if (a.stat === 'dmg') { t += a.value; n++; } return t / n; };
+  it('names only affixes that exist, and gives every slot enough to roll for every class', () => {
+    for (const slot of GEAR_SLOTS) {
+      for (const id in GEAR[slot].rolls) expect(AFFIX[id], `${id} on ${slot}`).toBeDefined();
+      for (const cls of CLASS_IDS) expect(Object.keys(GEAR[slot].rolls).filter((id) => !AFFIX[id].tag || classTags(cls).has(AFFIX[id].tag!)).length).toBeGreaterThanOrEqual(6);
+    }
+  });
+  it('can drop every legendary, each in its own slot', () => {
+    const seen = new Map<string, GearSlot>();
+    for (const cls of CLASS_IDS) for (let seed = 0; seed < 200; seed++) { const i = rollItem(makeRng(seed), { cls, ilvl: 10, rarity: 'legendary' }); expect(i.legendary!.cls).toBe(cls); seen.set(i.legendary!.id, i.slot); }
+    expect(LEGENDARIES).toHaveLength(20);
+    for (const l of LEGENDARIES) expect(seen.get(l.id), l.name).toBe(l.slot);
+  });
+  it('lets a class wear all of its legendaries at once', () => {
+    for (const cls of CLASS_IDS) { const mine = LEGENDARIES.filter((l) => l.cls === cls); expect(new Set(mine.map((l) => l.slot)).size).toBe(mine.length); expect(mine.some((l) => l.slot === 'weapon')).toBe(true); }
+  });
+  it('leans toward powers for skills already learned, and away from ones already worn', () => {
+    const count = (o: { owned?: string[]; gear?: Partial<Loadout> }) => { let n = 0; for (let seed = 0; seed < 400; seed++) n += +(rollItem(makeRng(seed), { cls: 'thief', ilvl: 10, rarity: 'legendary', ...o }).legendary!.skill === 'blight'); return n; };
+    const blind = count({}), ring = LEGENDARIES.find((l) => l.skill === 'blight')!;
+    expect(count({ owned: ['blight'] })).toBeGreaterThan(blind * 1.5);
+    expect(count({ gear: { ring: { legendary: ring } as never } })).toBeLessThan(blind * 0.5);
+  });
+  it('fills empty slots first', () => {
+    const gear = dressed('monk', 3).gear; delete gear.boots;
+    let boots = 0, gloves = 0;
+    for (let seed = 0; seed < 1000; seed++) { const s = rollItem(makeRng(seed), { cls: 'monk', ilvl: 5, rarity: 'magic', gear }).slot; boots += +(s === 'boots'); gloves += +(s === 'gloves'); }
+    expect(boots).toBeGreaterThan(gloves * 1.7);
+  });
+  it('scales damage, armour and affixes with item level', () => {
+    expect(baseDamage('sword', 20)).toBeGreaterThan(baseDamage('sword', 1) * 3);
+    const avg = (ilvl: number) => { let t = 0, n = 0; for (let s = 0; s < 300; s++) { const i = rollItem(makeRng(s), { cls: 'warrior', ilvl, rarity: 'magic', slot: 'body' }); for (const a of i.affixes) if (a.stat === 'life') { t += a.value; n++; } } return t / n; };
     expect(avg(26)).toBeGreaterThan(avg(1) * 1.4);
+    const plate = (ilvl: number) => itemMods(rollItem(makeRng(2), { cls: 'warrior', ilvl, rarity: 'common', slot: 'body' })).armour!;
+    expect(plate(26)).toBeGreaterThan(plate(1) * 2.5);
   });
   it('raises rarity with time and luck', () => {
-    const score = (min: number, boost: number) => { const r = makeRng(5); let t = 0; for (let i = 0; i < 4000; i++) t += rarities.indexOf(rollRarity(r, min, boost)); return t; };
+    const score = (min: number, boost: number) => { const r = makeRng(5); let t = 0; for (let i = 0; i < 4000; i++) t += RARITIES.indexOf(rollRarity(r, min, boost)); return t; };
     expect(score(10, 0)).toBeGreaterThan(score(0, 0));
     expect(score(0, 2)).toBeGreaterThan(score(0, 0));
-  });
-  it('reports affix, legendary and +skill bonuses', () => {
-    const w = rollWeapon(makeRng(3), 'wizard', 10, 'common');
-    w.affixes = [{ id: 'dmg', stat: 'dmg', value: 20, text: '' }, { id: 'skill', stat: 'skill', value: 2, text: '', skill: 'pyre' }];
-    w.legendary = { mods: { dmg: 5, crit: 4 } } as never;
-    expect(weaponMods(w)).toEqual({ dmg: 25, crit: 4 });
-    expect([skillBonus(w, 'pyre'), skillBonus(w, 'rime'), skillBonus(null, 'pyre')]).toEqual([2, 0, 0]);
   });
   it('honours relic caps and minimum rarity', () => {
     for (let s = 0; s < 300; s++) {
@@ -210,5 +234,100 @@ describe('loot', () => {
       expect(rollRelic(makeRng(s), {}, 0, 'rare').rarity).not.toBe('magic');
     }
   });
-  it('gives every class several weapon types', () => { for (const c of CLASS_IDS) expect(usableTypes(c).length).toBeGreaterThanOrEqual(3); });
+});
+
+describe('gear', () => {
+  it('adds base, affix, legendary and +skill bonuses across every slot', () => {
+    const b = starter('wizard');
+    b.gear = { weapon: { ...b.gear.weapon, twist: undefined, affixes: [{ id: 'dmg', stat: 'dmg', value: 20, text: '' }, { id: 'skill', stat: 'skill', value: 2, text: '', skill: 'pyre' }] },
+      helmet: { uid: 0, slot: 'helmet', material: 'cloth', rarity: 'rare', ilvl: 1, name: '', base: { stat: 'armour', value: 7, text: '' }, affixes: [{ id: 'skill', stat: 'skill', value: 1, text: '', skill: 'pyre' }, { id: 'armour', stat: 'armour', value: 5, text: '' }], legendary: { mods: { cold: 40 } } as never } };
+    const s = statsOf(b);
+    expect([s.dmg, s.armour, s.cold]).toEqual([20, 12, 40]);
+    expect([skillBonus(b.gear, 'pyre'), skillBonus(b.gear, 'rime')]).toEqual([3, 0]);
+    expect(skillParams(1, b.gear, s, 'pyre').lv).toBe(4);
+  });
+  it('returns to exactly the same stats after swapping an item away and back', () => {
+    for (const cls of CLASS_IDS) for (let seed = 0; seed < 40; seed++) {
+      const b = dressed(cls, seed), next = rollItem(makeRng(seed + 999), { cls, ilvl: 14, rarity: 'rare' }), old = b.gear[next.slot]!;
+      const there = { ...b, gear: swap(b.gear, next) }, back = { ...there, gear: swap(there.gear, old) };
+      expect(statsOf(back)).toEqual(statsOf(b));
+      const s0 = statsOf(b), s1 = statsOf(there), m0 = itemMods(old), m1 = itemMods(next);
+      for (const k of Object.keys(ZERO) as (keyof Stats)[]) expect(s1[k] - s0[k], k).toBeCloseTo((m1[k] ?? 0) - (m0[k] ?? 0));
+    }
+  });
+  it('gives each twist an attack of its own at about the same damage', () => {
+    for (const t of TWISTS) {
+      const w = { ...(rollItem(makeRng(1), { cls: 'warrior', ilvl: 1, rarity: 'common', slot: 'weapon' }) as Weapon), type: t.type }, plain = attackOf(w), twisted = attackOf({ ...w, twist: t });
+      expect(twisted.how).not.toBe(plain.how);
+      expect([twisted.anims, twisted.stance]).toEqual([plain.anims, plain.stance]);
+      const b = { ...starter('warrior'), levels: {} }, rate = (tw?: typeof t) => damageRating({ ...b, gear: { weapon: { ...w, twist: tw, aps: WEAPONS[t.type].aps * (tw?.rate ?? 1) } } });
+      expect(rate(t) / rate(), t.name).toBeGreaterThan(0.8);
+      expect(rate(t) / rate(), t.name).toBeLessThan(1.5);
+    }
+  });
+});
+
+describe('comparison', () => {
+  /** Damage per second measured by rolling real hits, for the left click and every skill that deals damage. */
+  const measure = (b: Build) => {
+    const s = statsOf(b), rng = makeRng(77), w = b.gear.weapon, atk = attackOf(w), foe: Victim = { armour: 0, shock: 0, frozen: false, marked: 0, ailments: 0 };
+    const mean = (h: HitSpec) => { let t = 0; for (let i = 0; i < 1500; i++) t += resolveHit(s, w, h, foe, rng).amount; return t / 1500; };
+    let total = mean({ mult: atk.mult, elem: atk.elem, tags: atk.tags }) * w.aps * (1 + s.aspd / 100);
+    for (const id in b.levels) if (!SUPPORT.has(id)) { const d = SKILL[id], { p } = skillParams(b.levels[id], b.gear, s, id); total += mean({ mult: p.m, elem: d.elem, tags: d.tags }) / (cooldownOf(p.cd, s) + d.time / (1 + s.aspd / 100)); }
+    return total;
+  };
+  const plain = (stat: keyof Mods, value: number): Item => ({ uid: 0, slot: 'ring', material: 'plate', rarity: 'magic', ilvl: 1, name: '', base: { stat: 'luck', value: 1, text: '' }, affixes: [{ id: stat, stat, value, text: '' }] });
+
+  it('predicts exactly the ratings the hero has after the swap', () => {
+    for (const cls of CLASS_IDS) for (let seed = 0; seed < 40; seed++) {
+      const b = dressed(cls, seed), next = rollItem(makeRng(seed * 7 + 1), { cls, ilvl: 12, rarity: RARITIES[seed % 4] }), c = compare(b, next), after = { ...b, gear: swap(b.gear, next) };
+      expect(damageRating(after)).toBeCloseTo(damageRating(b) * (1 + c.damage / 100));
+      expect(survivalRating(after)).toBeCloseTo(survivalRating(b) * (1 + c.survival / 100));
+      const back = compare(after, b.gear[next.slot]!);
+      if (c.verdict === 'upgrade') expect(back.verdict).not.toBe('upgrade');
+      if (c.verdict === 'downgrade') expect(back.verdict).not.toBe('downgrade');
+    }
+  });
+  it('calls damage up or down the way measured hits do', () => {
+    let checked = 0;
+    for (const cls of CLASS_IDS) for (let seed = 0; seed < 40; seed++) {
+      const b = dressed(cls, seed), next = rollItem(makeRng(seed * 13 + 5), { cls, ilvl: 11, rarity: 'magic' });
+      if (next.slot === 'weapon' && (next.twist || b.gear.weapon.twist)) continue; // twists trade hit size for hits landed
+      const c = compare(b, next), real = (measure({ ...b, gear: swap(b.gear, next) }) / measure(b) - 1) * 100;
+      if (Math.abs(real) < 4) continue;
+      expect(Math.sign(c.damage), `${cls} ${seed}: said ${c.damage.toFixed(1)}, measured ${real.toFixed(1)}`).toBe(Math.sign(real));
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(40);
+  });
+  it('calls survival up when life or armour go up', () => {
+    const b = dressed('thief', 4);
+    b.gear = swap(b.gear, plain('life', 10));
+    for (const [stat, v] of [['life', 30], ['armour', 40], ['onKill', 4], ['leech', 1.5], ['regen', 6]] as const) {
+      const none = { ...b, gear: swap(b.gear, plain('luck', 5)) }, c = compare(none, plain(stat, v));
+      expect(c.survival, stat).toBeGreaterThan(1);
+      expect(c.verdict, stat).toBe('upgrade');
+      expect(compare({ ...none, gear: swap(none.gear, plain(stat, v)) }, plain('luck', 5)).verdict, stat).toBe('downgrade');
+    }
+    const s = statsOf(b);
+    expect(maxLife(b, { ...s, life: s.life + 100 })).toBeGreaterThan(maxLife(b, s));
+    expect(armourCut(90)).toBe(0.5);
+  });
+  it('never raises an item that helps nothing the build does', () => {
+    const b = { ...dressed('warrior', 2), levels: { reave: 3 } }, none = { ...b, gear: swap(b.gear, plain('luck', 5)) };
+    for (const stat of ['cold', 'poison', 'summon', 'projectile'] as const) expect(Math.abs(compare(none, plain(stat, 50)).damage), stat).toBeLessThan(1);
+    expect(compare(none, plain('melee', 50)).damage).toBeGreaterThan(5);
+  });
+  it('sums up mixed changes honestly', () => {
+    expect([judge(10, 5), judge(20, -3), judge(20, -15), judge(3, -20), judge(-8, -1), judge(0.4, -0.3)]).toEqual(['upgrade', 'upgrade', 'trade', 'downgrade', 'downgrade', 'even']);
+  });
+  it('lists the net change of every stat, and any power won or lost', () => {
+    const b = dressed('monk', 9), toll = rollItem(makeRng(1), { cls: 'monk', ilvl: 10, rarity: 'legendary', slot: 'ring' }), was = itemMods(b.gear.ring!), now = itemMods(toll);
+    const c = compare(b, toll), changed = Object.keys(ZERO).filter((k) => (was[k as keyof Stats] ?? 0) !== (now[k as keyof Stats] ?? 0));
+    expect(c.lines.filter((l) => !l.text.includes(' to '))).toHaveLength(changed.length);
+    expect(c.gains?.id).toBe('toll');
+    expect(isJunk(c)).toBe(false);
+    expect(compare({ ...b, gear: swap(b.gear, toll) }, b.gear.ring!).loses?.id).toBe('toll');
+  });
+  it('knows every skill it makes exceptions for', () => { for (const id of [...SUPPORT, ...Object.keys(SHOTS)]) expect(SKILL[id], id).toBeDefined(); });
 });

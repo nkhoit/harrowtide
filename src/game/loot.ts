@@ -1,35 +1,29 @@
-import { AFFIXES, LEGENDARIES, RELICS, WEAPONS, WEAPON_TYPES, type AffixDef, type Legendary, type RelicDef, type WeaponType } from '../data/items';
+import { AFFIX, AFFIXES, CLASS_WEAPON, GEAR, GEAR_SLOTS, LEGENDARIES, MATERIAL, RELICS, STAT_TEXT, TWISTS, WEAPONS, type AffixDef, type GearSlot, type Legendary, type Material, type RelicDef, type Twist, type WeaponBase, type WeaponType } from '../data/items';
 import { SKILL, classSkills } from '../data/skills';
-import { addMods, pickWeighted, type ClassId, type Mods, type Rarity, type Rng, type StatKey } from './types';
+import { addMods, pickWeighted, type Ailment, type ClassId, type Mods, type Rarity, type Rng, type StatKey } from './types';
 
 export interface RolledAffix { id: string; stat: AffixDef['stat']; value: number; text: string; skill?: string }
-export interface Weapon {
-  uid: number;
-  type: WeaponType;
-  rarity: Rarity;
-  ilvl: number;
-  name: string;
-  damage: number;
-  aps: number;
-  crit: number;
-  affixes: RolledAffix[];
-  legendary?: Legendary;
-}
+interface ItemBase { uid: number; rarity: Rarity; ilvl: number; name: string; affixes: RolledAffix[]; legendary?: Legendary }
+export interface Weapon extends ItemBase { slot: 'weapon'; type: WeaponType; damage: number; aps: number; crit: number; twist?: Twist }
+export interface Armour extends ItemBase { slot: Exclude<GearSlot, 'weapon'>; material: Material; base: { stat: StatKey; value: number; text: string } }
+export type Item = Weapon | Armour;
+/** What the hero wears. The hand is never empty; everything else can be. */
+export type Loadout = { weapon: Weapon } & Partial<Record<Armour['slot'], Armour>>;
 
 let uid = 1;
-export const AFFIX_COUNT: Record<Rarity, [number, number]> = { common: [0, 0], magic: [1, 2], rare: [3, 4], legendary: [3, 4] };
+/** Weapons carry one more affix than armour and jewellery. */
+export const AFFIX_COUNT: Record<Rarity, [number, number]> = { common: [0, 0], magic: [1, 1], rare: [2, 3], legendary: [2, 3] };
+const QUALITY: Record<Rarity, number> = { common: 1, magic: 1.06, rare: 1.14, legendary: 1.28 };
+const TWIST_CHANCE: Record<Rarity, number> = { common: 0, magic: 0.2, rare: 0.4, legendary: 0.4 };
 const SUFFIX = ['of the Shallows', 'of Low Water', 'of the Bell', 'of the Gallows', 'of Rust', 'of the Long Night', 'of Silt', 'of the Ninth Wave', 'of the Hollow', 'of Salt'];
 const GRIM = ['Wreck', 'Grief', 'Dirge', 'Carrion', 'Bracken', 'Widow', 'Gore', 'Marrow', 'Storm', 'Grave', 'Raven', 'Pale'];
-const TAIL = ['song', 'bite', 'mark', 'thorn', 'cry', 'spite', 'wake', 'edge', 'bane', 'call', 'tooth', 'knell'];
+const EDGE = ['song', 'bite', 'mark', 'thorn', 'cry', 'spite', 'wake', 'edge', 'bane', 'call', 'tooth', 'knell'];
+const SHELL = ['shroud', 'ward', 'hide', 'guard', 'husk', 'veil', 'shell', 'mantle', 'skin', 'tread'];
+const JEWEL = ['eye', 'knot', 'tear', 'oath', 'loop', 'charm', 'seal', 'bead', 'star', 'vow'];
 
-export const usableTypes = (cls: ClassId) => WEAPON_TYPES.filter((t) => WEAPONS[t].classes.includes(cls));
-
-/** Tags any of the class's skills or weapons can benefit from, so drops never roll dead stats. */
+/** Tags any of the class's skills or its weapon can benefit from, so drops never roll dead stats. */
 export function classTags(cls: ClassId): Set<string> {
-  const s = new Set<string>();
-  for (const k of classSkills(cls)) for (const t of k.tags) s.add(t);
-  for (const w of usableTypes(cls)) for (const t of WEAPONS[w].tags) s.add(t);
-  return s;
+  return new Set([...classSkills(cls).flatMap((k) => k.tags), ...WEAPONS[CLASS_WEAPON[cls]].tags]);
 }
 
 /** `boost` shifts odds upward (elites, bosses, luck). Minutes raise the floor as the run goes on. */
@@ -45,28 +39,26 @@ export function rollRarity(rng: Rng, minutes: number, boost = 0): Rarity {
   return 'common';
 }
 
-export function rollAffixes(rng: Rng, n: number, ilvl: number, cls: ClassId, owned: readonly string[], rarity: Rarity): RolledAffix[] {
-  const tags = classTags(cls);
-  const pool = AFFIXES.filter((a) => !a.tag || tags.has(a.tag));
+const statText = (stat: StatKey, v: number) => (stat === 'proj' && v === 1 ? '+1 projectile' : stat === 'pierce' && v === 1 ? '+1 enemy pierced' : STAT_TEXT[stat].replace('#', String(v)));
+
+export function rollAffixes(rng: Rng, slot: GearSlot, n: number, ilvl: number, cls: ClassId, owned: readonly string[], rarity: Rarity): RolledAffix[] {
+  const def = GEAR[slot], tags = classTags(cls), inUse = new Set<string>([...WEAPONS[CLASS_WEAPON[cls]].tags, ...owned.flatMap((id) => SKILL[id].tags)]);
+  const pool = AFFIXES.filter((a) => def.rolls[a.id] && (!a.tag || tags.has(a.tag)));
+  // Lean toward damage types the build already uses.
+  const weight = (a: AffixDef) => def.rolls[a.id] * (!a.tag ? 1 : inUse.has(a.tag) ? 1.4 : 0.4);
   const out: RolledAffix[] = [];
   const reach = 0.3 + 0.7 * Math.min(1, ilvl / 26);
-  const bonus = rarity === 'legendary' ? 1.25 : rarity === 'rare' ? 1.1 : 1;
+  const bonus = (rarity === 'legendary' ? 1.25 : rarity === 'rare' ? 1.1 : 1) * def.scale;
   while (out.length < n && pool.length) {
-    const a = pickWeighted(rng, pool, (x) => x.w);
+    const a = pickWeighted(rng, pool, weight);
     pool.splice(pool.indexOf(a), 1);
-    let v = a.lo + (a.hi - a.lo) * reach * (0.35 + 0.65 * rng());
-    if (a.stat !== 'proj' && a.stat !== 'skill' && a.stat !== 'allSkills') v *= bonus;
-    const value = a.hi < 2.7 && a.stat !== 'leech' ? Math.max(1, Math.floor(v)) : a.stat === 'leech' ? Math.round(v * 10) / 10 : Math.round(v);
-    let text = a.text.replace('#', String(value));
-    let skill: string | undefined;
+    const v = a.lo + (a.hi - a.lo) * reach * (0.35 + 0.65 * rng());
+    const value = a.kind === 'whole' ? Math.max(1, Math.floor(v)) : a.kind === 'tenth' ? Math.max(0.1, Math.round(v * bonus * 10) / 10) : Math.max(1, Math.round(v * bonus));
     if (a.stat === 'skill') {
       // Two in three aim at something the player already uses.
-      const mine = owned.length && rng() < 0.67 ? owned : classSkills(cls).map((s) => s.id);
-      skill = mine[Math.floor(rng() * mine.length)];
-      text = text.replace('{skill}', SKILL[skill].name);
-    }
-    if (a.stat === 'proj' && value === 1) text = '+1 projectile';
-    out.push({ id: a.id, stat: a.stat, value, text, skill });
+      const mine = owned.length && rng() < 0.67 ? owned : classSkills(cls).map((s) => s.id), skill = mine[Math.floor(rng() * mine.length)];
+      out.push({ id: a.id, stat: a.stat, value, text: `+${value} to ${SKILL[skill].name}`, skill });
+    } else out.push({ id: a.id, stat: a.stat, value, text: statText(a.stat, value) });
   }
   return out;
 }
@@ -75,41 +67,52 @@ export function baseDamage(type: WeaponType, ilvl: number) {
   return WEAPONS[type].dmg * (1 + 0.13 * (ilvl - 1) + 0.0022 * (ilvl - 1) ** 2);
 }
 
-export function rollWeapon(rng: Rng, cls: ClassId, ilvl: number, rarity: Rarity, owned: readonly string[] = [], type?: WeaponType): Weapon {
-  let legendary: Legendary | undefined;
+export interface DropContext { cls: ClassId; ilvl: number; rarity: Rarity; owned?: readonly string[]; gear?: Partial<Loadout>; slot?: GearSlot }
+export function rollItem(rng: Rng, o: DropContext): Item {
+  const { cls, ilvl, owned = [], gear = {} } = o, pick = (x: string[]) => x[Math.floor(rng() * x.length)];
+  let { rarity, slot } = o, legendary: Legendary | undefined;
   if (rarity === 'legendary') {
-    const pool = LEGENDARIES.filter((l) => l.cls === cls && (!type || l.types.includes(type)));
-    // Favour powers for skills already on the hotbar: that is the moment a run comes together.
-    if (pool.length) legendary = pickWeighted(rng, pool, (l) => (owned.includes(l.skill) ? 4 : 1));
+    const pool = LEGENDARIES.filter((l) => l.cls === cls && (!slot || l.slot === slot));
+    // Favour powers for skills already on the hotbar, and powers not yet worn: that is how a run comes together.
+    if (pool.length) { legendary = pickWeighted(rng, pool, (l) => (owned.includes(l.skill) ? 4 : 1) * (gear[l.slot]?.legendary === l ? 0.15 : 1)); slot = legendary.slot; }
     else rarity = 'rare';
   }
-  const types = legendary ? legendary.types.filter((t) => WEAPONS[t].classes.includes(cls)) : usableTypes(cls);
-  const t = type ?? types[Math.floor(rng() * types.length)];
-  const b = WEAPONS[t];
-  const [lo, hi] = AFFIX_COUNT[rarity];
-  const affixes = rollAffixes(rng, lo + Math.floor(rng() * (hi - lo + 1)), ilvl, cls, owned, rarity);
-  const quality = { common: 1, magic: 1.06, rare: 1.14, legendary: 1.28 }[rarity];
-  const pickOf = (x: string[]) => x[Math.floor(rng() * x.length)];
+  slot ??= pickWeighted(rng, GEAR_SLOTS, (k) => (k === 'weapon' ? 1.6 : gear[k] ? 1 : 2.5));
+  const def = GEAR[slot], material = MATERIAL[cls], quality = QUALITY[rarity], [lo, hi] = AFFIX_COUNT[rarity];
+  const count = lo + Math.floor(rng() * (hi - lo + 1)) + (slot === 'weapon' && rarity !== 'common' ? 1 : 0);
+  const affixes = rollAffixes(rng, slot, count, ilvl, cls, owned, rarity);
+  const type = CLASS_WEAPON[cls], twists = TWISTS.filter((t) => t.type === type);
+  const twist = slot === 'weapon' && rng() < TWIST_CHANCE[rarity] ? twists[Math.floor(rng() * twists.length)] : undefined;
+  const noun = slot === 'weapon' ? WEAPONS[type].name : typeof def.noun === 'string' ? def.noun : def.noun[material], jewel = slot === 'amulet' || slot === 'ring';
   const name = legendary ? legendary.name
-    : rarity === 'rare' ? `${pickOf(GRIM)}${pickOf(TAIL)}`
-    : rarity === 'magic' ? `${AFFIXES.find((a) => a.id === affixes[0].id)!.name} ${b.name}${affixes.length > 1 ? ' ' + pickOf(SUFFIX) : ''}`
-    : `${pickOf(['Rusted', 'Worn', 'Notched', 'Salt-eaten'])} ${b.name}`;
-  return {
-    uid: uid++, type: t, rarity, ilvl, name, affixes, legendary,
-    damage: baseDamage(t, ilvl) * quality * (0.94 + rng() * 0.12),
-    aps: b.aps, crit: b.crit,
-  };
+    : rarity === 'rare' ? `${pick(GRIM)}${pick(slot === 'weapon' ? EDGE : jewel ? JEWEL : SHELL)}`
+    : rarity === 'magic' ? `${twist?.name ?? AFFIX[affixes[0].id].name} ${noun}${affixes.length > 1 || twist ? ' ' + pick(SUFFIX) : ''}`
+    : `${pick(slot === 'weapon' ? ['Rusted', 'Worn', 'Notched', 'Salt-eaten'] : jewel ? ['Tarnished', 'Plain', 'Drowned', 'Salt-eaten'] : ['Worn', 'Patched', 'Drowned', 'Salt-eaten'])} ${noun}`;
+  const item = { uid: uid++, rarity, ilvl, name, affixes, legendary }, jitter = 0.94 + rng() * 0.12;
+  if (slot === 'weapon') { const b = WEAPONS[type]; return { ...item, slot, type, twist, damage: baseDamage(type, ilvl) * quality * jitter, aps: b.aps * (twist?.rate ?? 1), crit: b.crit }; }
+  const { stat, at, grow } = def.base!, value = Math.max(1, Math.round(at * (1 + grow * (ilvl - 1)) * quality ** 2 * jitter));
+  return { ...item, slot, material, base: { stat, value, text: statText(stat, value) } };
 }
 
-export function weaponMods(w: Weapon): Mods {
-  const m: Mods = {};
-  for (const a of w.affixes) if (a.stat !== 'skill') m[a.stat as StatKey] = (m[a.stat as StatKey] ?? 0) + a.value;
-  if (w.legendary) for (const k in w.legendary.mods) m[k as StatKey] = (m[k as StatKey] ?? 0) + w.legendary.mods[k as StatKey]!;
+export function itemMods(i: Item): Mods {
+  const m: Mods = {}, add = (k: StatKey, v: number) => { m[k] = Math.round(((m[k] ?? 0) + v) * 10) / 10; };
+  if (i.slot !== 'weapon') add(i.base.stat, i.base.value);
+  for (const a of i.affixes) if (a.stat !== 'skill') add(a.stat, a.value);
+  if (i.legendary) for (const k in i.legendary.mods) add(k as StatKey, i.legendary.mods[k as StatKey]!);
   return m;
 }
 
-export const skillBonus = (w: Weapon | null, id: string) =>
-  w ? w.affixes.reduce((n, a) => n + (a.stat === 'skill' && a.skill === id ? a.value : 0), 0) : 0;
+/** What the item gives besides weapon damage, one line each. */
+export const bonuses = (i: Item): string[] => [...(i.slot === 'weapon' ? [] : [i.base.text]), ...i.affixes.map((a) => a.text)];
+
+export const worn = (gear: Loadout): Item[] => GEAR_SLOTS.map((s) => gear[s]).filter((i): i is Item => !!i);
+export const skillBonus = (gear: Loadout, id: string) => worn(gear).reduce((n, i) => n + i.affixes.reduce((k, a) => k + (a.skill === id ? a.value : 0), 0), 0);
+
+/** The left click as this particular weapon makes it. */
+export function attackOf(w: Weapon): WeaponBase & { mult: number; ailment?: Partial<Record<Ailment, number>> } {
+  const t = w.twist;
+  return { ...WEAPONS[w.type], ...(t ? { ...t.base, how: t.how } : {}), mult: t?.mult ?? 1, ailment: t?.ailment };
+}
 
 export function rollRelic(rng: Rng, counts: Record<string, number>, luck = 0, minRarity: RelicDef['rarity'] = 'magic'): RelicDef {
   const rank = { magic: 0, rare: 1, legendary: 2 };

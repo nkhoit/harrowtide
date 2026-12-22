@@ -55,10 +55,7 @@ export function resolveHit(s: Stats, w: WeaponPower, h: HitSpec, v: Victim, rng:
   return { amount: Math.max(1, amount), crit };
 }
 
-/** Average damage per second of a weapon's basic attack, for the loot comparison. */
-export function weaponDps(s: Stats, w: WeaponPower & { aps: number }, h: HitSpec): number {
-  const c = critChance(s, w, h) / 100;
-  return baseHit(s, w, h) * (1 + c * (critFactor(s, h) - 1)) * w.aps * (1 + s.aspd / 100);
-}
+/** Fraction of incoming damage the hero's armour stops. */
+export const armourCut = (armour: number) => armour / (armour + 90);
 
 export const cooldownOf = (base: number, s: Stats) => base / (1 + s.cdr / 100);

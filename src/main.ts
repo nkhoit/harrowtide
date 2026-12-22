@@ -4,7 +4,7 @@ import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import './ui/style.css';
 import * as THREE from 'three';
-import { LEGENDARIES, STARTER } from './data/items';
+import { CLASS_WEAPON, LEGENDARIES } from './data/items';
 import { classSkills } from './data/skills';
 import { Assets, reveal } from './engine/assets';
 import { Audio } from './engine/audio';
@@ -42,7 +42,7 @@ class Stage {
     fx.clear();
     CLASS_IDS.forEach((cls, i) => {
       const k = i - 2, h = new Hero(assets, cls), x = k * 1.75, z = -Math.abs(k) * 0.35 + 0.4;
-      h.equip(STARTER[cls], 'magic'); h.yaw = -k * 0.13; h.root.position.set(x, 0, z);
+      h.equip(CLASS_WEAPON[cls], 'magic'); h.yaw = -k * 0.13; h.root.position.set(x, 0, z);
       this.group.add(h.root); this.heroes.push({ h, cls, x, z, t: Math.random() * 3 });
     });
   }
@@ -139,14 +139,14 @@ function setPause(on: boolean) {
   if (mode !== 'run' || !game || game.phase === 'over') return;
   paused = on; pauseUi.classList.toggle('hidden', !on); input.release(); audio.duck(on);
   if (!on) return;
-  const s = game.s, line = (n: string, v: number, u = '%') => (v ? `<span>${n} <b>${v > 0 ? '+' : ''}${Math.round(v)}${u}</b></span>` : '');
-  pauseUi.innerHTML = `<div class="panel"><h1>Paused</h1>${hud.build()}
-    <div class="keys">${line('Damage', s.dmg)}${line('More damage', s.more)}${line('Attack speed', s.aspd)}${line('Cooldown recovery', s.cdr)}${line('Critical chance', s.crit)}${line('Critical damage', s.critMult)}${line('Area', s.aoe)}${line('Projectiles', s.proj, '')}${line('Movement', s.move)}${line('Armour', s.armour, '')}</div>
-    <div class="opts">
+  pauseUi.innerHTML = `<div class="top"><h1>Paused</h1><span>${CLASS_INFO[game.cls].name}, level ${game.level} &middot; ${clock(game.time)} &middot; ${game.kills.toLocaleString()} slain</span>
+      <div class="acts"><button class="btn" data-a="resume">Resume<small>[Esc]</small></button><button class="btn" data-a="config">Settings</button><button class="btn" data-a="again">Restart</button><button class="btn" data-a="class">Change class</button></div></div>
+    <section class="config hidden"><h2>Settings</h2><div class="opts">
       <label>Volume</label><input type="range" min="0" max="1" step=".05" data-s="master"><label>Music</label><input type="range" min="0" max="1" step=".05" data-s="music"><label>Screen shake</label><input type="range" min="0" max="1.5" step=".1" data-s="shake">
       <label>Graphics</label><select data-s="quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></div>
-    <div class="keys"><span><b>WASD</b> move</span><span><b>Mouse</b> aim</span><span><b>Left click</b> weapon attack</span><span><b>Right, middle, Q E R T F</b> skills</span><span><b>Space</b> dodge</span><span><b>G</b> swap weapon</span></div>
-    <div class="acts"><button class="btn" data-a="resume">Resume</button><button class="btn" data-a="again">Restart</button><button class="btn" data-a="class">Change class</button></div></div>`;
+      <h2>Controls</h2><div class="keys"><span><b>WASD</b> move</span><span><b>Mouse</b> aim</span><span><b>Left click</b> weapon attack</span><span><b>Right, middle, Q E R T F</b> skills</span><span><b>Space</b> dodge</span><span><b>G</b> swap with the item at your feet</span></div></section>`;
+  pauseUi.insertBefore(hud.sheet(), pauseUi.lastElementChild);
+  pauseUi.querySelector('[data-a=config]')!.addEventListener('click', () => pauseUi.querySelector('.config')!.classList.toggle('hidden'));
   pauseUi.querySelectorAll<HTMLInputElement>('[data-s]').forEach((i) => { const k = i.dataset.s as 'master'; i.value = String(settings[k]); i.addEventListener('input', () => { (settings as unknown as Record<string, unknown>)[k] = i.type === 'range' ? +i.value : i.value; save(); apply(); }); });
   pauseUi.querySelector('[data-a=resume]')!.addEventListener('click', () => setPause(false));
   pauseUi.querySelector('[data-a=again]')!.addEventListener('click', () => { pauseUi.classList.add('hidden'); startRun(lastClass); });
@@ -175,7 +175,8 @@ input.onKey = (code) => {
   else if (mode === 'run' && game) {
     if (endUi) { if (code === 'Enter') startRun(game.cls); return; }
     if (code === 'Escape') setPause(!paused);
-    else if (!paused && !hud.key(code) && code === 'KeyG' && game.field.near && game.phase === 'play') game.field.take(game.field.near);
+    else if (code === 'KeyG' && game.field.near && game.phase === 'play') { game.field.take(game.field.near); if (paused) hud.fillSheet(); }
+    else if (!paused) hud.key(code);
   }
 };
 addEventListener('pointerdown', () => audio.unlock());

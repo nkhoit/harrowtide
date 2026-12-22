@@ -44,7 +44,7 @@ export const BOONS: Boon[] = [
 
 export type Offer = { kind: 'new' | 'up'; id: string; level: number } | { kind: 'boon'; boon: Boon };
 
-export function rollOffers(rng: Rng, cls: ClassId, bar: Hotbar, opts: { count?: number; banished?: ReadonlySet<string>; favour?: string } = {}): Offer[] {
+export function rollOffers(rng: Rng, cls: ClassId, bar: Hotbar, opts: { count?: number; banished?: ReadonlySet<string>; favour?: ReadonlySet<string> } = {}): Offer[] {
   const { count = 3, banished, favour } = opts;
   const pool = classSkills(cls).filter((s) => {
     const l = bar.levels[s.id];
@@ -53,7 +53,7 @@ export function rollOffers(rng: Rng, cls: ClassId, bar: Hotbar, opts: { count?: 
   }).map((s) => s.id);
   // Early on new skills dominate; as the bar fills, upgrades take over.
   const empty = bar.slots.filter((s) => !s).length;
-  const weight = (id: string) => (bar.levels[id] ? 1 : 0.55 + empty * 0.22) * (id === favour ? 3 : 1);
+  const weight = (id: string) => (bar.levels[id] ? 1 : 0.55 + empty * 0.22) * (favour?.has(id) ? 3 : 1);
   const out: Offer[] = [];
   while (out.length < count && pool.length) {
     const id = pickWeighted(rng, pool, weight);

@@ -1,23 +1,18 @@
-import { SKILL, paramsAt, type Params } from '../data/skills';
-import { WEAPONS } from '../data/items';
+import { SKILL, type Params } from '../data/skills';
 import { COL, D, T, type FxShape, type RGB } from '../engine/fx';
+import { skillParams } from './build';
 import type { HitSpec } from './damage';
 import type { Game } from './game';
 import type { Cut } from './hero';
 import type { Enemy } from './horde';
-import { skillBonus } from './loot';
+import { attackOf } from './loot';
 import type { Ailment } from './types';
 
 export interface Cast { g: Game; id: string; lv: number; p: Params; x: number; z: number; aim: number; tx: number; tz: number; echo: boolean }
 const R = Math.random, TAU = Math.PI * 2;
 
 /** Skill level including gear, and its parameters with global area, duration and projectile bonuses applied. */
-export function castParams(g: Game, id: string): { lv: number; p: Params } {
-  const def = SKILL[id], lv = (g.bar.levels[id] ?? 1) + skillBonus(g.weapon, id) + g.s.allSkills, p = paramsAt(def, lv);
-  if (def.tags.includes('area')) p.r *= 1 + g.s.aoe / 100;
-  if (def.tags.includes('duration')) p.d *= 1 + g.s.duration / 100;
-  return { lv, p };
-}
+export const castParams = (g: Game, id: string): { lv: number; p: Params } => skillParams(g.bar.levels[id] ?? 1, g.gear, g.s, id);
 
 const spec = (c: Cast, mult: number, extra: Partial<HitSpec> = {}, ail?: Partial<Record<Ailment, number>>): HitSpec => ({ mult, elem: SKILL[c.id].elem, tags: SKILL[c.id].tags, ailment: ail, ...extra });
 const at = (c: Cast, d: number, off = 0) => ({ x: c.x + Math.sin(c.aim + off) * d, z: c.z + Math.cos(c.aim + off) * d });
@@ -526,23 +521,26 @@ function trap(c: Cast, x: number, z: number, uses: number) {
     } });
 }
 
-const weaponGlow = (g: Game): RGB => ({ legendary: [3, 1.2, 0.35], rare: [2.2, 1.9, 0.8], magic: [1.0, 1.35, 2.6], common: [1.35, 1.35, 1.3] } as Record<string, RGB>)[g.weapon.rarity];
+/** Element first, so a twisted weapon shows what it does; otherwise rarity. */
+const weaponGlow = (g: Game): RGB => ({ fire: COL.fire, lightning: COL.lightning, poison: COL.poison } as Record<string, RGB>)[attackOf(g.weapon).elem] ?? ({ legendary: [3, 1.2, 0.35], rare: [2.2, 1.9, 0.8], magic: [1.0, 1.35, 2.6], common: [1.35, 1.35, 1.3] } as Record<string, RGB>)[g.weapon.rarity];
 /** The streak behind the melee attack that has just begun, following the blade itself. */
 export function trail(g: Game, reach: number, col: RGB = weaponGlow(g), tail?: number) { const cut = g.p.hero.cut(); if (cut) g.fx.trail(cut, reach, col, tail); return cut; }
 
 /** Weapon attacks: the left-click. */
 export function basicAttack(g: Game, swing: number, cut: Cut | null): void {
-  const w = g.weapon, b = WEAPONS[w.type], a = g.p.aim, p = g.p, aoe = 1 + g.s.aoe / 100;
-  const s: HitSpec = { mult: 1, elem: b.elem, tags: b.tags }, col = weaponGlow(g);
+  const w = g.weapon, b = attackOf(w), a = g.p.aim, p = g.p, aoe = 1 + g.s.aoe / 100;
+  const s: HitSpec = { mult: b.mult, elem: b.elem, tags: b.tags, ailment: b.ailment }, col = weaponGlow(g);
   const muzzle = { x: p.x + Math.sin(a) * 0.9, z: p.z + Math.cos(a) * 0.9 };
-  if (g.has('toll')) for (const bell of g.bells) if (Math.hypot(bell.zone.x - p.x, bell.zone.z - p.z) < bell.zone.r + 2) bell.toll(0.6);
+  if (g.has('toll')) for (const bell of g.bells) if (Math.hypot(bell.zone.x - p.x, bell.zone.z - p.z) < bell.zone.r + 2) bell.toll(0.4);
   switch (b.pattern) {
-    case 'arc': if (!cut) g.fx.slash(p.x, 1.05, p.z, a, b.arc, b.range * aoe, col, 0.2 + b.weight * 0.1, swing % 2 ? -1 : 1, 0.75); g.sfx(b.weight > 0.6 ? 'swing_h' : 'swing_l', 0.55, 1.25 - b.weight * 0.35 + R() * 0.1); if (cut) g.reap(cut, a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight }); else g.sweep(a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight }); break;
+    case 'arc': case 'fling': if (!cut) g.fx.slash(p.x, 1.05, p.z, a, b.arc, b.range * aoe, col, 0.2 + b.weight * 0.1, swing % 2 ? -1 : 1, 0.75); g.sfx(b.weight > 0.6 ? 'swing_h' : 'swing_l', 0.55, 1.25 - b.weight * 0.35 + R() * 0.1); if (cut) g.reap(cut, a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight }); else g.sweep(a, b.range * aoe, b.arc, s, { knock: 3 + b.weight * 6, weight: b.weight });
+      if (b.pattern === 'fling') fan(1 + g.s.proj, 0.3 + g.s.proj * 0.08, (o) => g.arms.fire({ x: muzzle.x, y: 1.1, z: muzzle.z, dir: a + o, speed: 24, r: 0.32, life: 0.4, spec: { ...s, mult: b.mult * 0.5 }, look: 'knife', col: COL.steel, pierce: g.s.pierce, opts: { knock: 1.5, weight: 0.12 } }));
+      break;
     case 'slam': { const x = p.x + Math.sin(a) * b.range, z = p.z + Math.cos(a) * b.range, r = b.arc * aoe; g.fx.ring(x, z, 0.3, r * 1.15, [1.3, 0.9, 0.55], 0.35, 0.9); g.fx.dust(x, z, r * 0.7, 7); g.fx.rocks(x, z, r * 0.7, 8); g.fx.decal(D.CRACK, x, z, r * 1.8, [0.01, 0.01, 0.01], 0.8, 8); g.view.shake(0.26); g.sfx('slam', 0.75, 1.05); g.blast(x, z, r, s, { knock: 8, lift: 2.5, stun: 0.35, weight: 1 }); break; }
     case 'line': { g.fx.burst(muzzle.x, 1.1, muzzle.z, { n: 9, tile: T.STREAK, col, dir: a, cone: 0.06, speed: [22, 38], size: [0.24, 0.45], life: [0.1, 0.17], stretch: 0.08, spread: 0.3 }); g.fx.slash(p.x + Math.sin(a) * b.range * 0.35, 1.1, p.z + Math.cos(a) * b.range * 0.35, a, 0.22, b.range * 0.8, col, 0.18, 1, 0); g.sfx('swing_l', 0.6, 0.9); for (const e of g.line(a, b.range * aoe, b.arc)) g.strike(e, s, { dx: Math.sin(a), dz: Math.cos(a), knock: 6, weight: b.weight }); break; }
-    case 'bolt': { g.sfx('fire', 0.45, 1.2); const n = 1 + g.s.proj; fan(n, n * 0.15, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 19, r: 0.36, life: 0.75, spec: { ...s, mult: 0 }, look: 'fire', col: COL.fire, pierce: 0, opts: { ghost: true }, onEnd: (q) => { g.fx.explosion(q.x, q.z, b.arc * aoe, COL.fire, false); g.sfx('boom_s', 0.35, 1.1 + R() * 0.2, q.x); g.view.shake(0.05); g.blast(q.x, q.z, b.arc * aoe, s, { knock: 5, weight: 0.35 }); } })); break; }
-    case 'twin': { g.sfx('tick_ice', 0.5, 1.2 + R() * 0.2); const n = 2 + g.s.proj; fan(n, n * 0.13, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 20, r: 0.3, life: 0.7, seek: 6, spec: { ...s, mult: 0.75, ailment: { chill: 15 } }, look: 'ice', col: COL.cold, pierce: g.s.pierce, opts: { knock: 1.5, weight: 0.12 } })); break; }
-    case 'chain': { g.sfx('zap', 0.5, 1.2); const t = g.horde.nearest(p.x + Math.sin(a) * 4, p.z + Math.cos(a) * 4, 4.6) ?? g.horde.nearest(g.p.tx, g.p.tz, 2.5, (e) => Math.hypot(e.x - p.x, e.z - p.z) > b.range); if (t) chain(g, muzzle.x, 1.5, muzzle.z, t, b.arc + g.s.proj, 5.5, { ...s, ailment: { shock: 15 } }); else g.fx.bolt(muzzle.x, 1.5, muzzle.z, p.x + Math.sin(a) * 5, 0.1, p.z + Math.cos(a) * 5, COL.lightning, 0.12); break; }
+    case 'bolt': { g.sfx(w.type === 'bow' ? 'bow' : 'fire', 0.45, 1.2); const n = 1 + g.s.proj; fan(n, n * 0.15, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 19, r: 0.36, life: 0.75, spec: { ...s, mult: 0 }, look: w.type === 'bow' ? 'keg' : 'fire', col: COL.fire, pierce: 0, opts: { ghost: true }, onEnd: (q) => { g.fx.explosion(q.x, q.z, b.arc * aoe, COL.fire, false); g.sfx('boom_s', 0.35, 1.1 + R() * 0.2, q.x); g.view.shake(0.05); g.blast(q.x, q.z, b.arc * aoe, s, { knock: 5, weight: 0.35 }); } })); break; }
+    case 'twin': { g.sfx('tick_ice', 0.5, 1.2 + R() * 0.2); const n = 2 + g.s.proj; fan(n, n * 0.13, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 20, r: 0.3, life: 0.7, seek: 6, spec: s, look: 'ice', col: COL.cold, pierce: g.s.pierce, opts: { knock: 1.5, weight: 0.12 } })); break; }
+    case 'chain': { g.sfx('zap', 0.5, 1.2); const t = g.horde.nearest(p.x + Math.sin(a) * 4, p.z + Math.cos(a) * 4, 4.6) ?? g.horde.nearest(g.p.tx, g.p.tz, 2.5, (e) => Math.hypot(e.x - p.x, e.z - p.z) > b.range); if (t) chain(g, muzzle.x, 1.5, muzzle.z, t, b.arc + g.s.proj, 5.5, s); else g.fx.bolt(muzzle.x, 1.5, muzzle.z, p.x + Math.sin(a) * 5, 0.1, p.z + Math.cos(a) * 5, COL.lightning, 0.12); break; }
     case 'arrow': { g.sfx('bow', 0.6, 1.05 + R() * 0.1); const n = 1 + g.s.proj; fan(n, n * 0.11, (o) => g.arms.fire({ x: muzzle.x, y: 1.25, z: muzzle.z, dir: a + o, speed: 30, r: 0.32, life: 0.6, spec: s, look: 'arrow', col, pierce: 1 + g.s.pierce, opts: { knock: 4, weight: b.weight } })); break; }
     case 'scatter': { g.sfx('bow', 0.75, 0.7); const n = 5 + g.s.proj; g.view.shake(0.06, -Math.sin(a) * 0.6, -Math.cos(a) * 0.6); fan(n, 0.62, (o) => g.arms.fire({ x: muzzle.x, y: 1.2, z: muzzle.z, dir: a + o + (R() - 0.5) * 0.06, speed: 27, r: 0.32, life: 0.34, spec: s, look: 'arrow', col, pierce: g.s.pierce, opts: { knock: 5, weight: 0.3 } })); break; }
   }

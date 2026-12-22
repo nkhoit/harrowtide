@@ -7,7 +7,8 @@ export interface PropMeta { height?: number; hx?: number; hz?: number; top?: num
 
 export const ENEMY_MODELS = ['en_shambler', 'en_skeleton', 'en_ghoul', 'en_cultist', 'en_brute', 'en_bloater', 'en_knight', 'en_wraith', 'en_hound', 'en_crawler', 'ally_wolf', 'boss_warden', 'boss_brine', 'boss_king'];
 const HEROES = ['hero_warrior', 'hero_wizard', 'hero_monk', 'hero_hunter', 'hero_thief'];
-const WEAPON_MODELS = ['sword', 'axe', 'hammer', 'staff', 'wand', 'sceptre', 'claw', 'quarterstaff', 'spear', 'bow', 'crossbow', 'dagger'].map((w) => 'wp_' + w);
+// The axe is thrown by Gyre Axe; the rest are held.
+const WEAPON_MODELS = ['sword', 'staff', 'claw', 'bow', 'dagger', 'axe'].map((w) => 'wp_' + w);
 const PROPS = ['tree_a', 'tree_b', 'gibbet', 'banner', 'grave_a', 'grave_b', 'urn', 'statue', 'pillar', 'arch', 'wall', 'crypt', 'chest', 'shrine', 'brazier', 'bell', 'boat', 'ribs', 'rock_a', 'spikes', 'ballista'].map((p) => 'pr_' + p);
 
 /** Camera-space position of the player, so props in front of them can be cut away. */
@@ -50,6 +51,7 @@ export class Assets {
     for (const k of ['mud', 'grass', 'stone']) { tex(k, 'tx_' + k, true, true); tex(k + 'H', `tx_${k}_h`, false, true); }
     tex('vfx', 'vfx', false, false);
     tex('decals', 'decals', false, false);
+    tex('loot', 'loot', true, false);
     await Promise.all(jobs);
     for (const id of [...PROPS, ...WEAPON_MODELS]) {
       const m = this.propMesh(id).material as THREE.MeshStandardMaterial;
