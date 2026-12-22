@@ -80,6 +80,8 @@ blender -b --python tools/blender/preview.py -- out.png public/models/hero_monk.
 
 **Audio.** `python tools/gen_audio.py` synthesises every sound and all four music stems. Needs NumPy, SciPy and ffmpeg.
 
+`python tools/gen_sfx.py` generates replacement sound effects with ElevenLabs, several takes each, from the prompts in `art/sfx.json`. The game does not use them yet. It needs an `ELEVENLABS_API_KEY` and spends credits: existing takes are never requested again, and `--budget` caps the total.
+
 ## Playtesting tools
 
 With `npm run dev` running and Chrome installed:

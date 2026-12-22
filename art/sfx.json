@@ -1,0 +1,14 @@
+{
+  "model": "eleven_text_to_sound_v3",
+  "takes": 4,
+  "sounds": {
+    "swing_h": {"kind": "swell", "seconds": 0.9, "max": 0.55, "influence": 0.7, "attack": 260, "expect": {"below_150": [0, 0.4], "centroid": [300, 6000]}, "prompt": ["Battleaxe swing whoosh, broad airy swish rising then falling as the heavy blade rushes past", "Greataxe swing whoosh, quick airy swish rising then falling as the blade passes by"]},
+    "flesh": {"kind": "impact", "seconds": 0.6, "max": 0.4, "influence": 0.6, "prompt": "Single axe blow landing in a body, meaty thud with a short wet crunch, immediate hard attack, close and dry, no whoosh, no voice, no reverb"},
+    "crit": {"kind": "impact", "seconds": 0.7, "max": 0.5, "influence": 0.6, "prompt": "Single devastating finishing hit, sharp loud bone crack over a deep punchy body impact, immediate hard attack, dry, no whoosh, no voice"},
+    "gib": {"kind": "impact", "hits": 3, "seconds": 1.1, "max": 0.95, "influence": 0.6, "prompt": "A body bursting apart in one violent wet burst, bones snapping, chunks of gore splattering onto stone, immediate hard attack, close and dry, no voice"},
+    "slam": {"kind": "impact", "seconds": 1.6, "max": 1.5, "influence": 0.6, "prompt": "Giant warhammer slamming into stone ground once, deep heavy boom with cracking rock, then small debris scattering, immediate hard attack, no whoosh, no voice"},
+    "fire": {"kind": "swell", "attack": 100, "seconds": 1.0, "max": 0.9, "influence": 0.6, "prompt": "Fireball being thrown, sudden burst of ignition into a short roaring rush of flame, fast attack, dry, no explosion, no voice"},
+    "roar": {"kind": "swell", "seconds": 2.2, "max": 2.2, "influence": 0.6, "expect": {"centroid": [80, 1400]}, "prompt": ["Very low-pitched bass roar of a colossal monster, slow heavy rumbling growl from a giant chest like a slowed-down bear and lion, subsonic weight, one roar, no scream, no words", "Huge monster roar, deep throaty bellow like a lion and a bear together, growling low chest resonance, powerful and close", "Single enraged roar of a huge undead monster, deep guttural chest voice with rough growl, powerful, no words, no music", "Single enraged roar of a huge undead monster, deep guttural chest voice with rough growl, powerful, no words, no music"]},
+    "drop_legend": {"kind": "impact", "seconds": 3.5, "max": 3.5, "fade": 1.4, "influence": 0.6, "prompt": ["One strike of an enormous low cathedral bell with a deep sub bass boom underneath, then bright magical shimmer rising and fading slowly away, epic rare treasure reveal, dark fantasy, no melody, no voice", "Legendary treasure revealed in a dark fantasy game, one deep resonant bronze bell strike with a shimmering magical chime rising out of it and ringing away, immediate attack, no melody, no voice"]}
+  }
+}
