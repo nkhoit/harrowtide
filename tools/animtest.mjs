@@ -51,7 +51,7 @@ await page.evaluate((o) => {
     take: (k) => k === 'dodge' && roll && on && !(roll = false),
   };
   if (o.enemy) {
-    g.p.hero.root.visible = false; g.p.pool.removeFromParent(); g.p.x = g.p.z = 0;
+    g.p.hero.root.visible = false; g.p.pool?.removeFromParent(); g.p.x = g.p.z = 0;
     const e = (window.foe = g.horde.spawn(o.enemy, 0, 0)); e.max = e.hp = 1e9; e.yaw = Math.atan2(ax, az); e.st = 'move'; e.play('walk'); e.blend = 0;
     g.horde.think = (q, dt) => { q.blend = Math.max(0, q.blend - dt * 9); q.flash = Math.max(0, q.flash - dt * 8.5); q.hurtT += dt; q.squash -= q.squash * Math.min(1, dt * 14); q.pitch -= q.pitch * Math.min(1, dt * 9); q.roll -= q.roll * Math.min(1, dt * 9); q.ct += dt * q.crate; if (o.use === 'walk') { const v = q.clip.speed * q.scale * q.crate; q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; g.p.x = q.x; g.p.z = q.z; } if (q.st === 'attack' && q.ct >= q.clip.dur) { q.st = 'move'; q.play('walk'); q.crate = 0.35; } };
   }
