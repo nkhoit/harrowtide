@@ -448,7 +448,7 @@ export class Game {
 export function makeCrowds(a: Assets): Record<string, Crowd> {
   const caps: Record<string, number> = { en_shambler: 260, en_skeleton: 220, en_crawler: 220, en_ghoul: 180, en_hound: 140, en_cultist: 80, en_bloater: 60, en_wraith: 90, en_knight: 80, en_brute: 44, ally_wolf: 16, boss_warden: 3, boss_brine: 3, boss_king: 3 };
   const out: Record<string, Crowd> = {};
-  for (const id in caps) out[id] = new Crowd(a.models[id], a.clips[id].clips, caps[id], a.env, id === 'en_wraith' ? { transparent: true, opacity: 0.82 } : id === 'en_knight' || id === 'boss_king' ? { metalness: 0.35, roughness: 0.55 } : {});
+  for (const id in caps) out[id] = new Crowd(a.models[id], a.clips[id].clips, caps[id], a.env, id === 'en_wraith' ? { transparent: true, opacity: 0.82 } : id === 'en_knight' || id === 'boss_king' ? { metalness: 0.35, roughness: 0.55 } : {}, !id.startsWith('boss_'));
   return out;
 }
 export { CLASS_INFO, SKILL, classSkills, RELIC, WEAPONS };

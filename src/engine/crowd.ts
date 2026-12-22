@@ -20,7 +20,7 @@ export class Crowd {
   private frost: THREE.InstancedBufferAttribute;
   private m: Float32Array;
 
-  constructor(gltf: GLTF, meta: Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>, capacity: number, env: THREE.Texture | null, look: Partial<THREE.MeshStandardMaterialParameters> = {}) {
+  constructor(gltf: GLTF, meta: Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>, capacity: number, env: THREE.Texture | null, look: Partial<THREE.MeshStandardMaterialParameters> = {}, dim = true) {
     this.capacity = capacity;
     // A body and the weapon it carries are separate meshes on one skeleton.
     const skins: THREE.SkinnedMesh[] = [];
@@ -79,9 +79,9 @@ export class Crowd {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
           ${dissolve}
-          // Darker and colder than the hero, so the one warm, lit figure is the player.
+          // A little darker and colder than the hero, so the one warm, lit figure is the player. Bosses are meant to be seen.
           float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
-          diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .82) * vec3(.45, .52, .56); lum *= .52;
+          ${dim ? 'diffuseColor.rgb *= vec3(.70, .75, .78); lum *= .75;' : ''}
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .62, .85) * (.35 + lum * 1.6), vState.y);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
@@ -100,10 +100,10 @@ export class Crowd {
       g.setAttribute('iFrost', this.frost);
       const mat = bodyMaterial(old, env, look);
       if (look.transparent) Object.assign(mat, { transparent: true, opacity: look.opacity });
-      mat.envMapIntensity = 0.45;
+      mat.envMapIntensity = dim ? 0.55 : 0.9;
       if (mat.map) mat.map.anisotropy = 4;
       mat.onBeforeCompile = (sh) => patch(sh as never, true);
-      mat.customProgramCacheKey = () => 'crowd';
+      mat.customProgramCacheKey = () => 'crowd' + dim;
       const mesh = new THREE.InstancedMesh(g, mat, capacity);
       if (this.parts.length) mesh.instanceMatrix = this.parts[0].instanceMatrix;
       else mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
