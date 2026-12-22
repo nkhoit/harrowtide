@@ -12,7 +12,7 @@ Needs Node 20 or newer.
 npm install
 npm run dev        # development, http://localhost:5173
 npm run build      # type-checks, then writes dist/
-npm run preview    # serves dist/ at http://localhost:4173
+npm run preview    # serves dist/ at http://localhost:4180
 npm test           # logic tests
 ```
 
