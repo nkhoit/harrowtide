@@ -6,7 +6,7 @@
  *   node tools/animtest.mjs --class warrior --move 1,0 --aim 1,0.6                  attack while running
  *   node tools/animtest.mjs --class warrior --use quake --foes 12                   cast a skill into a crowd
  *   node tools/animtest.mjs --class thief --use none --move 1,0                     just run
- *   node tools/animtest.mjs --enemy knight --use walk|attack|hit|death              one enemy
+ *   node tools/animtest.mjs --enemy knight --use walk|attack|hit|death              one enemy; bosses also have slam, sweep, cast, hex, roar
  *   --seconds 1.6  --every 3 (frames between strip cells)  --zoom 0.45 (closer than the game)  --size 420x360 (strip cell)
  *   --video (also writes an mp4 at full speed)  --slow 4 (slows that video)  --level 7  --warm 0.5 (seconds before filming)  --columns 8
  */
@@ -51,7 +51,7 @@ await page.evaluate((o) => {
     take: (k) => k === 'dodge' && roll && on && !(roll = false),
   };
   if (o.enemy) {
-    g.p.hero.root.visible = false; g.p.x = g.p.z = 0; g.p.y = 1; // off the ground, so the hero's glow stays away
+    g.p.hero.root.visible = false; g.p.pool.removeFromParent(); g.p.x = g.p.z = 0;
     const e = (window.foe = g.horde.spawn(o.enemy, 0, 0)); e.max = e.hp = 1e9; e.yaw = Math.atan2(ax, az); e.st = 'move'; e.play('walk'); e.blend = 0;
     g.horde.think = (q, dt) => { q.blend = Math.max(0, q.blend - dt * 9); q.flash = Math.max(0, q.flash - dt * 8.5); q.hurtT += dt; q.squash -= q.squash * Math.min(1, dt * 14); q.pitch -= q.pitch * Math.min(1, dt * 9); q.roll -= q.roll * Math.min(1, dt * 9); q.ct += dt * q.crate; if (o.use === 'walk') { const v = q.clip.speed * q.scale * q.crate; q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; g.p.x = q.x; g.p.z = q.z; } if (q.st === 'attack' && q.ct >= q.clip.dur) { q.st = 'move'; q.play('walk'); q.crate = 0.35; } };
   }
@@ -69,7 +69,7 @@ await page.evaluate((o) => {
     return cv.toDataURL('image/jpeg', 0.93).slice(23);
   };
   for (let i = 0; i < o.warm * 60; i++) { on = false; g.step(1 / 60); }
-  if (o.enemy && o.use === 'attack') { foe.st = 'attack'; foe.struck = true; foe.play('attack'); }
+  if (o.enemy && !['walk', 'hit', 'death'].includes(o.use)) { foe.st = 'attack'; foe.struck = true; foe.play(o.use); }
   if (o.enemy && o.use === 'death') { g.kill(foe, -ax, -az, 0.3, 'phys'); }
   if (o.enemy && o.use === 'hit') window.hitAt = 6;
 }, o);

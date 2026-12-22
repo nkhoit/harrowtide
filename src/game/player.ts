@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { SKILL } from '../data/skills';
 import { COL, T, type RGB } from '../engine/fx';
 import type { Input } from '../engine/input';
@@ -16,6 +17,15 @@ interface Travel { t: number; dur: number; sx: number; sz: number; dx: number; d
 /** Charges a movement skill can hold. */
 const charges = (id: string, p: { n: number; x: number }) => (id === 'rift' || id === 'tempest' || id === 'rush' ? p.n : id === 'vault' ? 1 + p.x : 1);
 
+function lightPool(c: [number, number, number]) {
+  const m = new THREE.ShaderMaterial({ uniforms: { uC: { value: new THREE.Vector3(...c) }, uCrowd: { value: 0 } }, depthWrite: false, depthTest: false, /* not marked transparent: it must go over the horde but under the hero */ blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform vec3 uC; uniform float uCrowd; varying vec2 vP; void main(){ float r = length(vP), k = max(0., 1. - r / 1.9), ring = smoothstep(.05, .0, abs(r - .8)); gl_FragColor = vec4((uC * .5 + .1) * k * k * (.16 + uCrowd * .16) + uC * ring * (.07 + uCrowd * .45), 1.); }' });
+  const o = new THREE.Mesh(new THREE.CircleGeometry(1.9, 32), m);
+  o.rotation.x = -Math.PI / 2; o.renderOrder = 1;
+  return o;
+}
+
 export class Player {
   x = 0; z = 0; y = 0; vx = 0; vz = 0; r = 0.45; kx = 0; kz = 0;
   hp = 100; max = 100; aim = 0; tx = 0; tz = 1; face = 0;
@@ -25,13 +35,15 @@ export class Player {
   dodges = 2; dodgeT = 0; swing = 0; private cuts: Cut[] = [];
   act: Act | null = null; travel: Travel | null = null;
   hero: Hero;
+  private pool: THREE.Mesh; // a ring and a little light at the feet, seen through any crowd
   input!: Input;
   private lastFight = 0; private stepT = 0;
 
   constructor(private g: Game) {
     this.hero = new Hero(g.assets, g.cls);
     this.hero.equip(g.weapon.type, g.weapon.rarity);
-    g.view.scene.add(this.hero.root);
+    this.pool = lightPool(AURA[g.cls]);
+    g.view.scene.add(this.hero.root, this.pool);
   }
 
   ready(id: string) { const c = this.cool[id]; return !c || c.n < charges(id, castParams(this.g, id).p); }
@@ -60,7 +72,8 @@ export class Player {
     this.face = this.travel ? Math.atan2(this.travel.dx, this.travel.dz) + (this.travel.id === 'vault' ? Math.PI : 0) : fighting || sp < 0.3 ? this.aim : Math.atan2(this.vx, this.vz);
     this.hero.root.position.set(this.x, this.y, this.z);
     this.hero.update(dt, this.vx, this.vz, this.face, this.travel ? 40 : 18);
-    if (this.hp > 0 && this.y < 0.5) { const [r, gr, b] = AURA[g.cls]; g.fx.sprite(this.x, 0.12, this.z, 3.4, T.SOFT, [0.25 + r * 0.7, 0.25 + gr * 0.7, 0.25 + b * 0.7], 0.26); g.fx.sprite(this.x, 0.1, this.z, 1.7, T.SOFT, [0.3 + r, 0.3 + gr, 0.3 + b], 0.2); }
+    this.pool.position.set(this.x, 0.05, this.z); this.pool.visible = this.hp > 0;
+    const crowd = (this.pool.material as THREE.ShaderMaterial).uniforms.uCrowd, press = Math.min(1, Math.max(0, (g.horde.near(this.x, this.z, 2.4).length - 5) / 9)); crowd.value += (press - crowd.value) * Math.min(1, dt * 4);
     // The staff's crystal gathers fire until the bolt leaves it.
     if (this.act?.id === 'attack' && !this.act.fired && g.weapon.type === 'staff') { const k = Math.min(1, this.act.t / this.act.at), t = this.hero.tip, col = attackOf(g.weapon).elem === 'cold' ? COL.cold : weaponGlow(g); g.fx.sprite(t.x, t.y, t.z, 0.35 + k * k * 0.75, T.SOFT, col, 0.15 + k * k * 0.5); if (R() < dt * 45) g.fx.burst(t.x, t.y, t.z, { n: 1, tile: T.SOFT, col, a: 0.8, size: [0.05, 0.1], spread: 0.6, inward: true, life: [0.08, 0.14] }); }
     if (sp > 2 && !this.travel && (this.stepT -= dt * sp) <= 0) { this.stepT = 2.5; g.sfx('step', 0.16, 0.85 + R() * 0.3); g.fx.burst(this.x, 0.08, this.z, { n: 1, tile: T.SMOKE2, col: COL.dust, a: 0.35, size: [0.35, 0.6], grow: 1.8, life: [0.3, 0.6], add: false }); }
@@ -211,5 +224,6 @@ export class Player {
       if (!e.boss) { e.x -= (dx / d) * o * (1 - w) * 0.6; e.z -= (dz / d) * o * (1 - w) * 0.6; }
     }
   }
+  dispose() { this.hero.dispose(); this.pool.removeFromParent(); (this.pool.material as THREE.Material).dispose(); this.pool.geometry.dispose(); }
   die() { this.act = null; this.travel = null; this.y = 0; this.hero.stop(); this.hero.play('death', 1.3); }
 }

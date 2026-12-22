@@ -439,7 +439,7 @@ export class Game {
   addRelic(r: RelicDef) { this.relics[r.id] = (this.relics[r.id] ?? 0) + 1; this.refreshStats(); this.buildRev++; this.ui.relic(r, this.relics[r.id]); }
 
   dispose() {
-    this.arms.clear(); this.horde.clear(); this.field.dispose(); this.fx.clear(); this.map.dispose(); this.p.hero.dispose();
+    this.arms.clear(); this.horde.clear(); this.field.dispose(); this.fx.clear(); this.map.dispose(); this.p.dispose();
     for (const id in this.crowds) { this.crowds[id].begin(); this.crowds[id].end(); }
     this.arms.dispose();
   }

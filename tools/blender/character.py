@@ -319,9 +319,10 @@ def reach(D, P, J, n, target, pole):
     """Bend one arm so the hand arrives at target."""
     a, b = (J["ua" + n] - J["fa" + n]).length, (J["fa" + n] - J["we" + n]).length
     el, hd = two_bone(P["ua" + n], target, a, b, pole)
-    rp = Vector((0, 1, -0.4))
-    D["upperarm_" + n] = turn(el - P["ua" + n], pole, J["fa" + n] - J["ua" + n], rp)
-    D["forearm_" + n] = turn(hd - el, pole, J["we" + n] - J["fa" + n], rp)
+    # Roll about the hinge, not the pole: a bone can line up with its pole, and would then spin freely between frames.
+    hinge, rest = (hd - P["ua" + n]).cross(pole), (J["we" + n] - J["ua" + n]).cross(Vector((0, 1, -0.4)))
+    D["upperarm_" + n] = turn(el - P["ua" + n], hinge, J["fa" + n] - J["ua" + n], rest)
+    D["forearm_" + n] = turn(hd - el, hinge, J["we" + n] - J["fa" + n], rest)
     return el, hd
 
 
@@ -511,8 +512,9 @@ def pose_humanoid(p, J, c):
     for n in "LR":
         S = J["hips"] + off + D["hips"] @ (J["th" + n] - J["hips"])
         kn, an = two_bone(S, ank[n], (J["th" + n] - J["sh" + n]).length, (J["sh" + n] - J["fo" + n]).length, pole[n])
-        D["thigh_" + n] = turn(kn - S, pole[n], J["sh" + n] - J["th" + n], FWD)
-        D["shin_" + n] = turn(an - kn, pole[n], J["fo" + n] - J["sh" + n], FWD)
+        hinge, rest = (an - S).cross(pole[n]), (J["fo" + n] - J["th" + n]).cross(FWD)
+        D["thigh_" + n] = turn(kn - S, hinge, J["sh" + n] - J["th" + n], rest)
+        D["shin_" + n] = turn(an - kn, hinge, J["fo" + n] - J["sh" + n], rest)
         D["foot_" + n] = D["foot_" + n].to_quaternion().slerp(D["shin_" + n].to_quaternion(), legs).to_matrix()
     return D, off
 

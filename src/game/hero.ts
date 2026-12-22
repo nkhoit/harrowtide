@@ -21,7 +21,7 @@ const LEGS = /^(thigh|shin|foot)/;
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v0 = new THREE.Vector3();
 const yawOf = (q: THREE.Quaternion) => { v0.set(0, 0, 1).applyQuaternion(q); return Math.atan2(v0.x, v0.z); };
 /** Each class has a colour of its own, so the player can find the hero at a glance: on the rim, at the feet, and through whatever is in the way. */
-export const AURA: Record<ClassId, [number, number, number]> = { warrior: [1.0, 0.70, 0.30], wizard: [0.25, 0.55, 1.0], monk: [1.0, 0.46, 0.06], hunter: [0.42, 1.0, 0.3], thief: [0.68, 0.34, 1.0] };
+export const AURA: Record<ClassId, [number, number, number]> = { warrior: [1.0, 0.78, 0.42], wizard: [0.25, 0.55, 1.0], monk: [1.0, 0.46, 0.06], hunter: [0.42, 1.0, 0.3], thief: [0.68, 0.34, 1.0] };
 /**
  * The hero's outline where something covers it. It goes after the scene but before the hero, and only passes where it is behind
  * what is already drawn; the hero then covers it wherever they can be seen. Taking the brighter of the two keeps limbs from adding up.
@@ -37,7 +37,7 @@ function veiled(c: [number, number, number]) {
       #endif
       vNv = normalMatrix * on; vPv = -mvPosition.xyz;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNv, vPv;').replace('#include <opaque_fragment>', `float rim = 1. - abs(dot(normalize(vNv), normalize(vPv)));
-      outgoingLight = diffuseColor.rgb * (.13 + .75 * smoothstep(.35, .95, rim));
+      outgoingLight = diffuseColor.rgb * (.30 + 1.15 * smoothstep(.3, .9, rim));
       #include <opaque_fragment>`);
   };
   return m;
@@ -52,7 +52,7 @@ export class Hero {
   tip = new THREE.Vector3(); base = new THREE.Vector3(); tipL = new THREE.Vector3(); baseL = new THREE.Vector3();
   private clips = new Map<string, Clip>();
   private cutting: Cut[] = [];
-  private bow: { string: THREE.Line; arrow: THREE.Mesh; rest: THREE.Vector3; at: THREE.Vector3; v: number; pull: number } | null = null;
+  private bow: { string: THREE.Line; arrow: THREE.Mesh; rest: THREE.Vector3; at: THREE.Vector3; t: number; amp: number; pull: number } | null = null;
   private from = new THREE.Vector3();
   private bones: Record<string, THREE.Object3D> = {};
   private order: THREE.Object3D[] = [];
@@ -84,11 +84,13 @@ export class Hero {
         m.frustumCulled = false;
         const old = m.material as THREE.MeshStandardMaterial;
         const mat = bodyMaterial(old, assets.env);
+        mat.envMapIntensity = 0.6; mat.color.setScalar(0.78);
+        mat.normalScale.setScalar(1.15);
         if (tint !== undefined) Object.assign(mat, { transparent: true, opacity: 0.55, emissive: new THREE.Color(tint), emissiveIntensity: 0.9, map: null, color: new THREE.Color(0x111111), depthWrite: false });
         mat.onBeforeCompile = (s) => {
           s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-            float edge = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.2);
-            totalEmissiveRadiance += diffuseColor.rgb * .12 + (diffuseColor.rgb * 1.6 + .05) * edge * vec3(${aura.map((v) => (0.35 + v * 1.5).toFixed(3)).join(', ')});`);
+            float edge = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
+            totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + .035) * edge * vec3(${aura.map((v) => (0.35 + v * 1.5).toFixed(3)).join(', ')});`);
         };
         m.material = mat;
         this.mats.push(mat);
@@ -160,18 +162,19 @@ export class Hero {
     w.geometry = g;
     const rest = new THREE.Vector3(0, 0, back * 0.8), line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, top, rest.z), rest, new THREE.Vector3(0, -top, rest.z)]), new THREE.LineBasicMaterial({ color: 0xb9ad94 }));
     line.frustumCulled = false;
+    line.renderOrder = 2; // with the hero, so the outline behind cover never shows through them
     const arrow = new THREE.Mesh(ARROW, ARROW_MAT);
-    arrow.castShadow = true; arrow.visible = false;
+    arrow.castShadow = true; arrow.visible = false; arrow.renderOrder = 2;
     w.add(line, arrow);
-    return { string: line, arrow, rest, at: rest.clone(), v: 0, pull: 0 };
+    return { string: line, arrow, rest, at: rest.clone(), t: 9, amp: 0, pull: 0 };
   }
   private drawBow(dt: number) {
     const b = this.bow!, a = this.action, d = a?.c.draw, t = a ? a.t / a.c.dur : 0, on = !!d && t > d[0] && t < d[1];
     const hand = this.bones.weapon_R.getWorldPosition(new THREE.Vector3());
     this.weapons[0].worldToLocal(hand);
     const nocked = on && hand.z < b.rest.z * 0.9;
-    if (nocked) { b.at.set(hand.x * 0.5, hand.y * 0.5, Math.max(-0.85, hand.z)); b.pull = b.at.z - b.rest.z; b.v = 0; }
-    else { b.v += (-b.pull * 9000 - b.v * 55) * dt; b.pull = Math.abs(b.pull) < 0.002 && Math.abs(b.v) < 0.5 ? 0 : THREE.MathUtils.clamp(b.pull + b.v * dt, -0.12, 0.09); b.at.set(0, 0, b.rest.z + b.pull); }
+    if (nocked) { b.at.set(hand.x * 0.5, hand.y * 0.5, Math.max(-0.85, hand.z)); b.amp = b.at.z - b.rest.z; b.t = 0; }
+    else { b.t += dt; b.pull = Math.max(-0.14, b.amp) * Math.exp(-b.t * 26) * Math.cos(b.t * 85); b.at.set(0, 0, b.rest.z + b.pull); } // hums, then lies still
     const p = b.string.geometry.getAttribute('position') as THREE.BufferAttribute;
     p.setXYZ(1, b.at.x, b.at.y, b.at.z); p.needsUpdate = true;
     b.arrow.visible = on;

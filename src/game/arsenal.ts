@@ -50,6 +50,7 @@ export class Arsenal {
     const shard = new THREE.ConeGeometry(0.09, 0.6, 5).rotateX(Math.PI / 2);
     const mk = (k: string, geo: THREE.BufferGeometry, mat: THREE.Material, n: number) => {
       const im = new THREE.InstancedMesh(geo, mat, n);
+      im.renderOrder = 2; // with the hero, so the outline that shows behind cover ignores the hero's own arrows
       im.count = 0; im.frustumCulled = false; im.castShadow = true;
       this.inst[k] = im; g.view.scene.add(im);
     };
