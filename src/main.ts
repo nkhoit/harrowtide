@@ -219,4 +219,4 @@ async function boot() {
 }
 boot().catch((e) => { console.error(e); title.append(el('div', { style: 'font-size:18px;color:#e06252;background:#000c;padding:12px 20px' }, `Could not start: ${esc(String(e?.message ?? e))}`)); });
 requestAnimationFrame(frame);
-Object.assign(window, { harrow: { view, get game() { return game; }, start: startRun, settings, stream: () => audio.stream(), skills: classSkills, legendaries: (c: ClassId) => LEGENDARIES.filter((l) => l.cls === c) } });
+Object.assign(window, { harrow: { view, get game() { return game; }, start: startRun, settings, audio, stream: () => audio.stream(), skills: classSkills, legendaries: (c: ClassId) => LEGENDARIES.filter((l) => l.cls === c) } });

@@ -4,4 +4,5 @@ art/sculpts/
 __pycache__/
 *.blend1
 shots/
-art/sfx/
+art/sfx/*
+!art/sfx/raw/

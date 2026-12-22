@@ -1,22 +1,26 @@
-"""Generate sound effects with ElevenLabs, several takes each, then trim, level and measure them.
+"""Generate the game's sound effects with ElevenLabs, then trim, measure, pick, level and export them.
 
-python tools/gen_sfx.py [--only slam,gib] [--redo gib:2,slam:4] [--budget 1000] [--process-only]
+python tools/gen_sfx.py                                   request missing takes, measure, export
+python tools/gen_sfx.py --only slam --redo slam:2         replace one take
+python tools/gen_sfx.py --only slam --spare 3             also request three spare candidates to choose from
+python tools/gen_sfx.py --pick "slam:1,4,5 crit:2,3"      keep these, in this order, and set the rest aside
+python tools/gen_sfx.py --export                          only rebuild public/audio, spends nothing
 
-art/sfx.json                     prompts, lengths and take counts
-art/sfx/raw/<name>_<n>.mp3       as delivered; existing files are never requested again
-art/sfx/takes/<name>_<n>.flac    silence trimmed, faded, peak at -1 dBFS
-art/sfx/ledger.jsonl             credits charged per request; --budget caps the running total
-art/sfx/report.json              measurements
+art/sfx.json                  prompts, lengths, how many takes to keep, loudness at volume 1
+art/sfx/raw/<name>_<n>.mp3    kept takes as delivered (committed); existing files are never requested again
+art/sfx/{takes,rejected}      trimmed takes for listening, and discarded ones (ignored by git)
+art/sfx/ledger.jsonl          credits charged per request; --budget caps what one run may spend
+public/audio/sfx.ogg          every kept take back to back, so the game makes one request; index.json has [offset, bytes] per take
 
-Needs numpy, ffmpeg and ELEVENLABS_API_KEY (environment, or the Windows user environment).
---redo moves the old take to art/sfx/rejected before asking for a new one.
+Needs numpy, ffmpeg and, to request anything, ELEVENLABS_API_KEY (environment, or the Windows user environment).
 """
-import argparse, json, os, subprocess, sys, time, urllib.error, urllib.request
+import argparse, json, os, subprocess, sys, threading, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "art/sfx"
+OUT, GAME = ROOT / "art/sfx", ROOT / "public/audio"
 RAW, TAKES, REJECTED, LEDGER = OUT / "raw", OUT / "takes", OUT / "rejected", OUT / "ledger.jsonl"
 URL = "https://api.elevenlabs.io/v1/sound-generation?output_format=mp3_44100_128"
 SR = 44100
@@ -44,14 +48,19 @@ def request(key, model, name, take, s):
     text = s["prompt"] if isinstance(s["prompt"], str) else s["prompt"][(take - 1) % len(s["prompt"])]
     body = {"text": text, "duration_seconds": s["seconds"], "prompt_influence": s["influence"], "model_id": model}
     r = urllib.request.Request(URL, json.dumps(body).encode(), {"xi-api-key": key, "Content-Type": "application/json"})
-    with urllib.request.urlopen(r, timeout=120) as resp:
-        data, cost = resp.read(), resp.headers.get("character-cost")
+    for attempt in range(6):
+        try:
+            with urllib.request.urlopen(r, timeout=180) as resp:
+                data, cost = resp.read(), resp.headers.get("character-cost")
+            break
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 500, 502, 503) or attempt == 5:
+                raise
+            time.sleep(2 ** attempt)
     (RAW / f"{name}_{take}.mp3").write_bytes(data)
     # A missing header is charged at the documented rate so the cap still holds.
     row = {"name": name, "take": take, "prompt": text, "seconds": s["seconds"], "credits": int(cost) if cost else round(s["seconds"] * DOCUMENTED_RATE), "reported": bool(cost), "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    with LEDGER.open("a") as f:
-        f.write(json.dumps(row) + "\n")
-    return row["credits"]
+    return row
 
 
 # ---------------------------------------------------------------- audio
@@ -60,10 +69,10 @@ def decode(path):
     return np.frombuffer(pcm, np.float32).reshape(-1, 2).astype(np.float64)
 
 
-def encode(path, x):
+def encode(path, x, codec=()):
     path.parent.mkdir(parents=True, exist_ok=True)
     pcm = (np.clip(x, -1, 1) * 32767).round().astype("<i2").tobytes()
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-", str(path)], input=pcm, check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", str(x.shape[1]), "-i", "-", *codec, str(path)], input=pcm, check=True)
 
 
 def envelope(x, ms=5):
@@ -84,6 +93,17 @@ def loudness(x):
     w = int(0.4 * SR)
     c = np.concatenate([[0], np.cumsum((y ** 2).sum(1))])
     return float(-0.691 + 10 * np.log10((c[w:] - c[:-w]).max() / w + 1e-20))
+
+
+def at_level(x, lufs, drive=4, ceiling=0.89):
+    """Scale to a loudness, rounding off peaks that would pass the ceiling. More than `drive` dB of that would dull the hit, so it stays quieter instead."""
+    peak = np.abs(x).max()
+    gain = min(10 ** ((lufs - loudness(x)) / 20), ceiling / peak * 10 ** (drive / 20))
+    y, knee = x * gain, 0.65 * ceiling
+    if peak * gain > ceiling:
+        m = np.abs(y)
+        y = np.where(m > knee, np.sign(y) * (knee + (ceiling - knee) * np.tanh((m - knee) / (ceiling - knee))), y)
+    return y
 
 
 def trim(x, s):
@@ -123,7 +143,7 @@ def measure(raw, y, cut, s):
     bad = []
     if m["attack_ms"] > s.get("attack", 45 if s["kind"] == "impact" else 400): bad.append("slow attack")
     if s["kind"] == "impact" and hits > s.get("hits", 1): bad.append(f"{hits} separate hits")
-    if m["lufs"] < -20.5: bad.append("a click with little body")
+    if m["lufs"] < -20.5 and s["max"] > 0.32: bad.append("a click with little body")
     if m["end_db"] > -18 and s.get("fade", 0) < 0.5: bad.append("source stops abruptly")
     for k, (lo, hi) in s.get("expect", {}).items():
         if not lo <= m[k] <= hi: bad.append(f"{k} {m[k]} outside {lo}-{hi}")
@@ -134,52 +154,119 @@ def measure(raw, y, cut, s):
     return m, bad
 
 
+def fetch(cfg, names, spare, budget):
+    """Request what is missing, a few at a time, reserving credits before each call so the budget cannot be overrun."""
+    key, lock, past = api_key(), threading.Lock(), ledger()
+    rate = max((r["credits"] / r["seconds"] for r in past if r["reported"]), default=DOCUMENTED_RATE)
+    state = {"spent": 0, "reserved": 0.0, "stop": None}
+    jobs = [(n, t) for n in names for t in range(1, cfg["sounds"][n]["keep"] + spare + 1) if not (RAW / f"{n}_{t}.mp3").exists()]
+
+    def job(j):
+        name, take = j
+        s = cfg["sounds"][name]
+        cost = rate * s["seconds"] + 1
+        with lock:
+            if state["stop"] or state["spent"] + state["reserved"] + cost > budget:
+                state["stop"] = state["stop"] or f"stopping before {name}_{take}: {state['spent']} credits spent, budget {budget}"
+                return
+            state["reserved"] += cost
+        try:
+            row = request(key, cfg["model"], name, take, s)
+        except urllib.error.HTTPError as e:
+            with lock:
+                state["stop"] = f"{name}_{take}: HTTP {e.code} {e.read().decode(errors='replace')[:400]}"
+            return
+        with lock:
+            state["reserved"] -= cost
+            state["spent"] += row["credits"]
+            with LEDGER.open("a") as f:
+                f.write(json.dumps(row) + "\n")
+
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(job, jobs))
+    print(f"{len(jobs)} takes wanted, {state['spent']} credits spent, {state['spent'] + sum(r['credits'] for r in past)} in total")
+    if state["stop"]:
+        sys.exit(state["stop"])
+
+
+def own_takes(name):
+    # Compare the whole name: "boom_*" would also match boom_s_1.
+    return sorted((f for f in RAW.glob("*.mp3") if f.stem.rsplit("_", 1)[0] == name), key=lambda f: int(f.stem.rsplit("_", 1)[1]))
+
+
+def process(cfg, names):
+    path = OUT / "report.json"
+    report = json.loads(path.read_text()) if path.exists() else {}
+    for name in names:
+        s = cfg["sounds"][name]
+        for k in [k for k in report if k.rsplit("_", 1)[0] == name]:
+            del report[k]
+        for f in own_takes(name):
+            raw = decode(f)
+            y, cut = trim(raw, s)
+            encode(TAKES / f"{f.stem}.flac", y)
+            m, bad = measure(raw, y, cut, s)
+            report[f.stem] = {**m, "flags": bad}
+            print(f"{f.stem:14} {m['length']:.2f}s attack {m['attack_ms']:6.1f}ms hits {m['hits']} {m['lufs']:6.1f}LUFS centre {m['centroid']:5}Hz <150 {m['below_150']:.2f} >4k {m['above_4k']:.2f} mono {m['mono_loss_db']:.1f} end {m['end_db']:.0f}dB  {', '.join(bad)}")
+    path.write_text(json.dumps(report, indent=1))
+
+
+def set_aside(f):
+    f.rename(REJECTED / f"{f.stem}_{time.time_ns()}.mp3")
+
+
+def pick(cfg, spec):
+    for part in spec.split():
+        name, ids = part.split(":")
+        chosen = [RAW / f"{name}_{i}.mp3" for i in ids.split(",")]
+        assert name in cfg["sounds"] and all(f.exists() for f in chosen), part
+        held = [f.rename(f.with_suffix(f".keep{i}")) for i, f in enumerate(chosen, 1)]
+        for f in own_takes(name):
+            set_aside(f)
+        for i, f in enumerate(held, 1):
+            f.rename(RAW / f"{name}_{i}.mp3")
+
+
+def export(cfg):
+    GAME.mkdir(parents=True, exist_ok=True)
+    index, pack = {}, b""
+    for name, s in cfg["sounds"].items():
+        index[name] = []
+        for f in own_takes(name):
+            y, _ = trim(decode(f), s)
+            # Hits and casts are panned in the game, so only the big set pieces keep their own width.
+            # A centred mono sound reaches each speaker 3 dB down, which the level has to make up for.
+            y = at_level(y, s["level"], s.get("drive", 4)) if s.get("stereo") else at_level(np.repeat(y.mean(1, keepdims=True), 2, 1), s["level"] + 3, s.get("drive", 4))
+            dst = TAKES / f"{f.stem}.ogg"
+            encode(dst, y if s.get("stereo") else y[:, :1], ["-c:a", "libvorbis", "-q:a", "4", "-fflags", "+bitexact"])
+            index[name].append([len(pack), dst.stat().st_size])
+            pack += dst.read_bytes()
+    (GAME / "sfx.ogg").write_bytes(pack)
+    (GAME / "index.json").write_text(json.dumps(index, separators=(",", ":")))
+    print(f"exported {sum(map(len, index.values()))} takes, {len(pack) // 1024} KB")
+
+
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--only"); a.add_argument("--redo", default=""); a.add_argument("--takes", type=int)
-    a.add_argument("--budget", type=int, default=1000); a.add_argument("--process-only", action="store_true")
+    a.add_argument("--only"); a.add_argument("--redo", default=""); a.add_argument("--spare", type=int, default=0)
+    a.add_argument("--budget", type=int, default=1000); a.add_argument("--pick"); a.add_argument("--export", action="store_true")
     a = a.parse_args()
     cfg = json.loads((ROOT / "art/sfx.json").read_text(encoding="utf8"))
     names = a.only.split(",") if a.only else list(cfg["sounds"])
     for d in (RAW, TAKES, REJECTED):
         d.mkdir(parents=True, exist_ok=True)
-    for r in filter(None, a.redo.split(",")):
-        old = RAW / f"{r.replace(':', '_')}.mp3"
-        if old.exists():
-            old.rename(REJECTED / f"{old.stem}_{int(time.time())}.mp3")
-
-    if not a.process_only:
-        key = api_key()
-        for name in names:
-            s = cfg["sounds"][name]
-            for t in range(1, (a.takes or s.get("takes", cfg["takes"])) + 1):
-                if (RAW / f"{name}_{t}.mp3").exists():
-                    continue
-                past = ledger()
-                spent = sum(r["credits"] for r in past)
-                rate = max((r["credits"] / r["seconds"] for r in past if r["reported"]), default=DOCUMENTED_RATE)
-                if spent + rate * s["seconds"] > a.budget:
-                    sys.exit(f"stopping before {name}_{t}: {spent} credits spent, budget {a.budget}")
-                try:
-                    c = request(key, cfg["model"], name, t, s)
-                except urllib.error.HTTPError as e:
-                    sys.exit(f"{name}_{t}: HTTP {e.code} {e.read().decode(errors='replace')[:400]}")
-                print(f"{name}_{t} {c} credits, {spent + c} total", flush=True)
-
-    report = {}
-    for f in sorted(RAW.glob("*.mp3")):
-        name = f.stem.rsplit("_", 1)[0]
-        if name not in cfg["sounds"]:
-            continue
-        s, raw = cfg["sounds"][name], decode(f)
-        y, cut = trim(raw, s)
-        encode(TAKES / f"{f.stem}.flac", y)
-        m, bad = measure(raw, y, cut, s)
-        report[f.stem] = {**m, "flags": bad}
-        if name in names:
-            print(f"{f.stem:14} {m['length']:.2f}s cut {m['cut_ms']:3}ms attack {m['attack_ms']:6.1f}ms hits {m['hits']} raw {m['raw_peak_db']:6.1f}dB {m['lufs']:6.1f}LUFS centre {m['centroid']:5}Hz <150 {m['below_150']:.2f} >4k {m['above_4k']:.2f} mono {m['mono_loss_db']:.1f} end {m['end_db']:.0f}dB  {', '.join(bad)}")
-    (OUT / "report.json").write_text(json.dumps(report, indent=1))
-    print("credits spent so far:", sum(r["credits"] for r in ledger()))
+    if a.pick:
+        pick(cfg, a.pick)
+        names = [p.split(":")[0] for p in a.pick.split()]
+    elif not a.export:
+        for r in filter(None, a.redo.split(",")):
+            if (RAW / f"{r.replace(':', '_')}.mp3").exists():
+                set_aside(RAW / f"{r.replace(':', '_')}.mp3")
+        fetch(cfg, names, a.spare, a.budget)
+    if not a.export:
+        process(cfg, names)
+    if not a.spare:
+        export(cfg)
 
 
 if __name__ == "__main__":

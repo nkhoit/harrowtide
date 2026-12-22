@@ -158,6 +158,7 @@ export class Player {
       });
     } else {
       const clip = chan ? def.time / 0.55 : Math.max(dur * 1.25, 0.22), hit = this.hero.play(def.anim, id === 'ironstorm' ? 0.36 : clip);
+      if (def.anim === 'slam') g.sfx('swing_h', 0.5, 0.85);
       this.act = { id, t: 0, dur, at: chan ? dur * 0.3 : Math.min(dur * 0.85, hit * clip), fired: false, move: def.move, chan };
     }
     // Skills near a bell make it toll.
