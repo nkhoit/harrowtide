@@ -226,7 +226,7 @@ export class Hud implements GameUi {
       s.was = ready;
     });
     this.drawGlobe();
-    set(this.$.globe.querySelector('span')!, `${Math.max(0, Math.ceil(p.hp))}/${Math.round(p.max)}`);
+    set(this.$.globe.querySelector('span')!, `${Math.min(Math.round(p.max), Math.max(0, Math.ceil(p.hp)))}/${Math.round(p.max)}`);
     this.$.dodge.querySelectorAll('i').forEach((i, k) => i.classList.toggle('on', p.dodges > k));
     (this.$.xp.firstElementChild as HTMLElement).style.width = (g.xp / g.xpNext) * 100 + '%';
     set(this.$.lvl, `Level ${g.level}`);
