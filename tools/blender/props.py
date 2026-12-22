@@ -16,9 +16,8 @@ only = args[args.index("--only") + 1].split(",") if "--only" in args else None
 
 # id: (length in metres, grip height as a fraction of length, yaw)
 WEAPONS = {
-    "wp_sword": (1.2, 0.12, 90), "wp_axe": (1.45, 0.42, 90), "wp_hammer": (1.35, 0.40, 90), "wp_staff": (1.95, 0.48, 90), "wp_wand": (0.62, 0.16, 90),
-    "wp_sceptre": (1.0, 0.16, 90), "wp_claw": (0.62, 0.16, 90), "wp_quarterstaff": (1.95, 0.52, 90), "wp_spear": (2.3, 0.42, 90), "wp_bow": (1.55, 0.5, 90),
-    "wp_crossbow": (1.1, 0.28, 0), "wp_dagger": (0.6, 0.18, 90),
+    "wp_sword": (1.2, 0.12, 90), "wp_axe": (1.45, 0.42, 90), "wp_hammer": (1.35, 0.40, 90), "wp_staff": (1.95, 0.48, 90),
+    "wp_claw": (0.62, 0.16, 90), "wp_bow": (1.55, 0.5, 90), "wp_dagger": (0.6, 0.18, 90),
 }
 PROPS = {
     "pr_tree_a": 6.0, "pr_tree_b": 4.6, "pr_gibbet": 4.8, "pr_banner": 3.0, "pr_grave_a": 1.35, "pr_grave_b": 2.1, "pr_urn": 1.05, "pr_statue": 3.0, "pr_pillar": 4.0,

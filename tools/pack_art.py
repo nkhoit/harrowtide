@@ -74,4 +74,13 @@ for i, n in enumerate(DC):
     y, x = i // 4 * 512, i % 4 * 512
     dec[y:y + 512, x:x + 512] = cell(n, 512, invert="blood" in n, floor=70 if n == "dc_crack" else 24)
 Image.fromarray(dec).save(PUB / "tex/decals.webp", quality=86, method=6)
+# Armour and jewellery lying on the ground: one 4x4 atlas, in the order the game expects.
+LOOT = [f"gd_{s}_{m}" for m in ("plate", "cloth", "leather") for s in ("helmet", "body", "gloves", "boots")] + ["gd_amulet", "gd_ring"]
+loot = Image.new("RGBA", (512, 512))
+for i, n in enumerate(LOOT):
+    im = trim(Image.open(ART / f"textures/{n}.webp").convert("RGBA"))
+    k = 116 / max(im.size)
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    loot.paste(im, (i % 4 * 128 + (128 - im.width) // 2, i // 4 * 128 + (128 - im.height) // 2))
+loot.save(PUB / "tex/loot.webp", quality=90, method=6)
 print("packed", sum(f.stat().st_size for d in ("icons", "ui", "tex") for f in (PUB / d).iterdir()) // 1024, "KB")

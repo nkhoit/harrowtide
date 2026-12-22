@@ -24,6 +24,10 @@
       "prefix": "Landscape image with a 4:3 aspect ratio. A sheet of action-RPG inventory item icons, each filling its whole square cell, separated only by thin straight pure black gutters. Each icon is one single object centered on a near-black smoky background with dramatic rim light, painterly realistic grim dark fantasy style, high contrast, legible at small size. ",
       "suffix": " No text, no letters, no borders or frames inside the cells."
     },
+    "item_sheet_square": {
+      "prefix": "Square image. A sheet of action-RPG inventory item icons, each filling its whole square cell, separated only by thin straight pure black gutters. Each icon is one single object centered on a near-black smoky background with dramatic rim light, painterly realistic grim dark fantasy style, high contrast, legible at small size. ",
+      "suffix": " No text, no letters, no borders or frames inside the cells."
+    },
     "ui": {
       "prefix": "Video game user interface element for a grim gothic action RPG, painterly realistic, dark corroded iron and tarnished bronze, perfectly front-on and symmetrical, on a fully transparent background. ",
       "suffix": " No text, no letters, no watermark."
@@ -100,14 +104,14 @@
       "pr_rock_a": "a cluster of jagged wet black sea rocks with barnacles and a little moss",
       "pr_spikes": "a low barricade of crossed sharpened wooden stakes lashed together with rope, stained with old blood"}},
     "weapons_b": {"style": "weapon_sheet", "out": "concepts", "grid": [2, 2], "cells": {
-      "wp_wand": "a short thick bone and silver magic wand with a glowing violet gem at the tip",
-      "wp_sceptre": "a heavy golden ritual sceptre with a flanged head enclosing a glowing pale yellow gem",
+      "_wp_wand": "a short thick bone and silver magic wand with a glowing violet gem at the tip",
+      "_wp_sceptre": "a heavy golden ritual sceptre with a flanged head enclosing a glowing pale yellow gem",
       "wp_claw": "a fist weapon with three long curved steel claw blades pointing up from a leather and iron knuckle guard",
-      "wp_quarterstaff": "a thick dark wood quarterstaff with heavy engraved bronze caps at both ends and cloth wrapped around the middle"}},
+      "_wp_quarterstaff": "a thick dark wood quarterstaff with heavy engraved bronze caps at both ends and cloth wrapped around the middle"}},
     "weapons_c": {"style": "weapon_sheet", "out": "concepts", "grid": [2, 2], "cells": {
-      "wp_spear": "a long war spear with a broad leaf-shaped steel head, red tassels beneath it and a sturdy ash shaft",
+      "_wp_spear": "a long war spear with a broad leaf-shaped steel head, red tassels beneath it and a sturdy ash shaft",
       "wp_bow": "a large recurve war bow of dark horn and wood with a leather grip, thick limbs and a taut bowstring",
-      "wp_crossbow": "a heavy medieval crossbow seen from directly above, stock at the bottom and bow limbs spread wide at the top, iron fittings",
+      "_wp_crossbow": "a heavy medieval crossbow seen from directly above, stock at the bottom and bow limbs spread wide at the top, iron fittings",
       "wp_dagger": "a wicked curved assassin's dagger with a wide serrated blade and a dark wrapped handle"}},
     "icons_warrior": {"style": "icon_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Palette of blood red, iron and ember orange.", "cells": {
       "sk_reave": "a broad blade sweeping a crescent arc of blood", "sk_quake": "a warhammer smashing the ground and splitting it into glowing fissures", "sk_ironstorm": "a whirling vortex of spinning steel blades", "sk_skyfall": "an armoured warrior plunging down from above weapon first",
@@ -138,14 +142,36 @@
       "rl_die": "a large bone die with skull pips", "rl_idol": "a small screaming red-stained clay idol", "rl_ledger": "a thick book bound in bones", "rl_twin": "a two-faced ivory idol",
       "rl_chalice": "a tarnished silver chalice brimming with dark red liquid", "rl_drum": "a small war drum covered in tattooed hide", "rl_blackcandle": "a black candle burning with a dark violet flame", "rl_plate": "a round iron shield overgrown with barnacles"}},
     "weapons_t1": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every weapon is plain, rusty and battered, shown diagonally from lower left to upper right.", "cells": {
-      "wi_sword_1": "a longsword", "wi_axe_1": "a two-handed greataxe", "wi_hammer_1": "a two-handed warhammer", "wi_staff_1": "a wooden wizard staff with a dull crystal", "wi_wand_1": "a bone wand", "wi_sceptre_1": "a flanged sceptre",
-      "wi_claw_1": "a three-bladed fist claw", "wi_quarterstaff_1": "a wooden quarterstaff with metal caps", "wi_spear_1": "a spear", "wi_bow_1": "a recurve bow", "wi_crossbow_1": "a crossbow", "wi_dagger_1": "a pair of daggers"}},
+      "wi_sword_1": "a longsword", "_wi_axe_1": "a two-handed greataxe", "_wi_hammer_1": "a two-handed warhammer", "wi_staff_1": "a wooden wizard staff with a dull crystal", "_wi_wand_1": "a bone wand", "_wi_sceptre_1": "a flanged sceptre",
+      "wi_claw_1": "a three-bladed fist claw", "_wi_quarterstaff_1": "a wooden quarterstaff with metal caps", "_wi_spear_1": "a spear", "wi_bow_1": "a recurve bow", "_wi_crossbow_1": "a crossbow", "wi_dagger_1": "a pair of daggers"}},
     "weapons_t2": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every weapon is finely made with engraved polished steel, gold fittings and a faint magical blue glow, shown diagonally from lower left to upper right.", "cells": {
-      "wi_sword_2": "a longsword", "wi_axe_2": "a two-handed greataxe", "wi_hammer_2": "a two-handed warhammer", "wi_staff_2": "a wizard staff with a glowing crystal", "wi_wand_2": "a jewelled bone wand", "wi_sceptre_2": "a flanged sceptre",
-      "wi_claw_2": "a three-bladed fist claw", "wi_quarterstaff_2": "a quarterstaff with ornate metal caps", "wi_spear_2": "a spear", "wi_bow_2": "a recurve bow", "wi_crossbow_2": "a crossbow", "wi_dagger_2": "a pair of daggers"}},
+      "wi_sword_2": "a longsword", "_wi_axe_2": "a two-handed greataxe", "_wi_hammer_2": "a two-handed warhammer", "wi_staff_2": "a wizard staff with a glowing crystal", "_wi_wand_2": "a jewelled bone wand", "_wi_sceptre_2": "a flanged sceptre",
+      "wi_claw_2": "a three-bladed fist claw", "_wi_quarterstaff_2": "a quarterstaff with ornate metal caps", "_wi_spear_2": "a spear", "wi_bow_2": "a recurve bow", "_wi_crossbow_2": "a crossbow", "wi_dagger_2": "a pair of daggers"}},
     "weapons_t3": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every weapon is a legendary artefact of black metal and bone with burning orange runes, menacing silhouette and an intense orange glow, shown diagonally from lower left to upper right.", "cells": {
-      "wi_sword_3": "a longsword", "wi_axe_3": "a two-handed greataxe", "wi_hammer_3": "a two-handed warhammer", "wi_staff_3": "a wizard staff with a blazing crystal", "wi_wand_3": "a wand", "wi_sceptre_3": "a flanged sceptre",
-      "wi_claw_3": "a three-bladed fist claw", "wi_quarterstaff_3": "a quarterstaff", "wi_spear_3": "a spear", "wi_bow_3": "a recurve bow", "wi_crossbow_3": "a crossbow", "wi_dagger_3": "a pair of daggers"}},
+      "wi_sword_3": "a longsword", "_wi_axe_3": "a two-handed greataxe", "_wi_hammer_3": "a two-handed warhammer", "wi_staff_3": "a wizard staff with a blazing crystal", "_wi_wand_3": "a wand", "_wi_sceptre_3": "a flanged sceptre",
+      "wi_claw_3": "a three-bladed fist claw", "_wi_quarterstaff_3": "a quarterstaff", "_wi_spear_3": "a spear", "wi_bow_3": "a recurve bow", "_wi_crossbow_3": "a crossbow", "wi_dagger_3": "a pair of daggers"}},
+    "armour_t1": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every piece is plain, battered and salt-stained, empty with nobody wearing it.", "cells": {
+      "it_helmet_plate_1": "a dented iron helmet with a narrow visor", "it_body_plate_1": "a rusty iron breastplate", "it_gloves_plate_1": "a pair of rusty iron gauntlets", "it_boots_plate_1": "a pair of heavy iron plated boots",
+      "it_helmet_cloth_1": "an empty frayed grey cloth hood", "it_body_cloth_1": "a patched grey cloth robe", "it_gloves_cloth_1": "a pair of dirty linen hand wraps", "it_boots_cloth_1": "a pair of worn rope sandals",
+      "it_helmet_leather_1": "an empty worn brown leather hood", "it_body_leather_1": "a scuffed brown leather jerkin", "it_gloves_leather_1": "a pair of cracked leather gloves", "it_boots_leather_1": "a pair of muddy leather boots"}},
+    "armour_t2": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "snap": true, "prompt": "Every piece is finely made with engraving, gold fittings and a faint magical blue glow, empty with nobody wearing it.", "cells": {
+      "it_helmet_plate_2": "a winged knight's helmet", "it_body_plate_2": "an engraved steel breastplate with pauldrons", "it_gloves_plate_2": "a pair of clawed steel gauntlets", "it_boots_plate_2": "a pair of armoured steel greaves with boots",
+      "it_helmet_cloth_2": "a silver circlet over an empty deep blue hood", "it_body_cloth_2": "a midnight blue robe with gold embroidery", "it_gloves_cloth_2": "a pair of rune-stitched silk hand wraps", "it_boots_cloth_2": "a pair of soft blue boots with gold thread",
+      "it_helmet_leather_2": "an empty black leather hood with a silver half mask", "it_body_leather_2": "a studded black leather coat with silver buckles", "it_gloves_leather_2": "a pair of black leather gloves with silver knuckles", "it_boots_leather_2": "a pair of tall black leather boots with silver buckles"}},
+    "legends_a": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every object is a legendary artefact with a menacing silhouette and an intense orange glow, empty with nobody wearing it.", "cells": {
+      "lg_gulls": "a pair of iron gauntlets with gull feathers and hooked talons", "lg_oath": "a pair of massive iron boots with glowing cracks spreading from the soles", "lg_hurricane": "a horned iron helmet shaped like a howling open maw",
+      "lg_frostjaw": "a crown made from the frozen jawbone of a beast", "lg_liar": "an amulet shaped like a forked silver tongue crackling with lightning", "lg_sermon": "a priest's black vestment embroidered with burning falling stars",
+      "lg_toll": "a heavy bronze ring shaped like a tiny temple bell", "lg_heaven": "an amulet of a golden hand with a bleeding eye in its palm", "lg_winterwalk": "a pair of wrapped sandals sheathed in ice crystals",
+      "lg_bastard": "a heavy signet ring engraved with a ballista", "lg_packrib": "an amulet made of a gnawed wolf rib and fangs on a cord", "lg_harvest": "an empty ragged black hood bristling with black arrows"}},
+    "jewels": {"style": "item_sheet_square", "out": "icons", "grid": [3, 3], "inset": 0.02, "cells": {
+      "lg_pallbearer": "a legendary pair of black pointed boots dissolving into violet smoke, intense orange glow", "lg_kiss": "a legendary ring shaped like a black widow spider holding a dripping green gem, intense orange glow", "lg_second": "a legendary empty black cloak casting a second violet shadow, intense orange glow",
+      "it_amulet_1": "a plain amulet of a drilled seashell on a cord", "it_amulet_2": "a silver amulet with a glowing blue gem", "it_amulet_3": "an ornate gold amulet with a large glowing yellow gem",
+      "it_ring_1": "a plain tarnished iron ring", "it_ring_2": "a silver ring with a glowing blue gem", "it_ring_3": "an ornate gold ring with a large glowing yellow gem"}},
+    "loot_ground": {"out": "textures", "grid": [4, 4], "prompt": "Square image on a fully transparent background. A sprite sheet of small treasures lying on the ground in a dark fantasy action-RPG, each one single whole object centered in its own cell with a clear empty transparent margin, never touching a neighbour, seen from slightly above, bold simple silhouette, painterly realistic, brightly lit with crisp edges so it reads at very small size. No ground, no shadows, no glow, no dividing lines, no text. The last two cells are completely empty.", "cells": {
+      "gd_helmet_plate": "an iron knight's helmet", "gd_body_plate": "a steel breastplate", "gd_gloves_plate": "a pair of steel gauntlets", "gd_boots_plate": "a pair of armoured steel boots",
+      "gd_helmet_cloth": "an empty blue cloth hood with a silver circlet", "gd_body_cloth": "a folded blue robe with gold trim", "gd_gloves_cloth": "a pair of pale linen hand wraps", "gd_boots_cloth": "a pair of soft blue boots",
+      "gd_helmet_leather": "an empty brown leather hood", "gd_body_leather": "a brown leather jerkin", "gd_gloves_leather": "a pair of brown leather gloves", "gd_boots_leather": "a pair of tall brown leather boots",
+      "gd_amulet": "a gold amulet with a red gem on a chain", "gd_ring": "a large gold ring with a green gem"}},
     "ui_orb": {"style": "ui", "out": "ui", "prompt": "Square image. A circular health globe frame: a thick round ring of corroded iron and bronze with two small hunched gargoyles clutching its lower left and lower right, thorned spikes at the top. The entire inside of the ring is an empty transparent hole, a perfect circle occupying the central sixty percent of the image."},
     "ui_panel": {"style": "ui", "out": "ui", "prompt": "Square image. A square ornamental window frame of dark iron with tarnished bronze edging, elaborate corner pieces confined to the four corners and plain straight uniform rails between them so it can be nine-sliced. The interior is an empty transparent hole and the rails are thin, about seven percent of the width. The frame touches the edges of the image."},
     "ui_slot": {"style": "ui", "out": "ui", "prompt": "Square image. A single square skill slot frame: a chunky bevelled dark iron border with tiny rivets and a thin bronze inner lip, the interior an empty transparent square hole taking up about eighty percent of the width. The frame touches the edges of the image."},

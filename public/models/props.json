@@ -15,33 +15,13 @@
   "top": 1.014,
   "bottom": -0.936
  },
- "wp_wand": {
-  "top": 0.521,
-  "bottom": -0.099
- },
- "wp_sceptre": {
-  "top": 0.84,
-  "bottom": -0.16
- },
  "wp_claw": {
   "top": 0.521,
   "bottom": -0.099
  },
- "wp_quarterstaff": {
-  "top": 0.936,
-  "bottom": -1.014
- },
- "wp_spear": {
-  "top": 1.334,
-  "bottom": -0.966
- },
  "wp_bow": {
   "top": 0.775,
   "bottom": -0.775
- },
- "wp_crossbow": {
-  "top": 0.792,
-  "bottom": -0.308
  },
  "wp_dagger": {
   "top": 0.492,

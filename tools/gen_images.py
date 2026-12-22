@@ -8,6 +8,7 @@ art/<out>/<cell>.webp. Uses the ChatGPT login of the local `codex`; each sheet i
 import argparse, json, shutil, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import numpy as np
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,6 +58,18 @@ def generate(id_, s):
     print("FAIL", id_, r.stdout[-600:], r.stderr[-600:], flush=True)
 
 
+def cuts(im, n, axis, snap):
+    """Cell edges along one axis. With `snap`, each moves to the darkest line nearby: the model's gutters are not always evenly spaced."""
+    size = im.height if axis == 0 else im.width
+    at = [size * i / n for i in range(n + 1)]
+    if snap:
+        line = np.asarray(im.convert("L")).astype(float).mean(1 - axis)
+        for i in range(1, n):
+            lo, hi = int(at[i] - size / n * 0.15), int(at[i] + size / n * 0.15)
+            at[i] = lo + int(line[lo:hi].argmin())
+    return at
+
+
 def slice_(id_, s):
     src = ROOT / f"art/sheets/{id_}.webp"
     if not src.exists():
@@ -68,10 +81,13 @@ def slice_(id_, s):
         shutil.copy(src, out / f"{id_}.webp")
         return
     cols, rows = s["grid"]
-    w, h, m = im.width / cols, im.height / rows, s.get("inset", 0)
+    m, xs, ys = s.get("inset", 0), cuts(im, cols, 1, s.get("snap")), cuts(im, rows, 0, s.get("snap"))
     for i, c in enumerate(s["cells"]):
+        if c.startswith("_"):  # in the sheet, but the game does not use it
+            continue
         x, y = i % cols, i // cols
-        box = (round(x * w + m * w), round(y * h + m * h), round((x + 1) * w - m * w), round((y + 1) * h - m * h))
+        w, h = xs[x + 1] - xs[x], ys[y + 1] - ys[y]
+        box = (round(xs[x] + m * w), round(ys[y] + m * h), round(xs[x + 1] - m * w), round(ys[y + 1] - m * h))
         im.crop(box).save(out / f"{c}.webp", quality=93, method=6)
 
 
