@@ -1,0 +1,155 @@
+{
+ "wp_sword": {
+  "top": 1.056,
+  "bottom": -0.144
+ },
+ "wp_axe": {
+  "top": 0.841,
+  "bottom": -0.609
+ },
+ "wp_hammer": {
+  "top": 0.81,
+  "bottom": -0.54
+ },
+ "wp_staff": {
+  "top": 1.014,
+  "bottom": -0.936
+ },
+ "wp_wand": {
+  "top": 0.521,
+  "bottom": -0.099
+ },
+ "wp_sceptre": {
+  "top": 0.84,
+  "bottom": -0.16
+ },
+ "wp_claw": {
+  "top": 0.521,
+  "bottom": -0.099
+ },
+ "wp_quarterstaff": {
+  "top": 0.936,
+  "bottom": -1.014
+ },
+ "wp_spear": {
+  "top": 1.334,
+  "bottom": -0.966
+ },
+ "wp_bow": {
+  "top": 0.775,
+  "bottom": -0.775
+ },
+ "wp_crossbow": {
+  "top": 0.792,
+  "bottom": -0.308
+ },
+ "wp_dagger": {
+  "top": 0.492,
+  "bottom": -0.108
+ },
+ "pr_tree_a": {
+  "height": 6.0,
+  "hx": 1.684,
+  "hz": 1.746
+ },
+ "pr_tree_b": {
+  "height": 4.6,
+  "hx": 1.581,
+  "hz": 1.644
+ },
+ "pr_gibbet": {
+  "height": 4.8,
+  "hx": 1.62,
+  "hz": 0.833
+ },
+ "pr_banner": {
+  "height": 3.0,
+  "hx": 0.484,
+  "hz": 0.383
+ },
+ "pr_grave_a": {
+  "height": 1.35,
+  "hx": 0.441,
+  "hz": 0.173
+ },
+ "pr_grave_b": {
+  "height": 2.1,
+  "hx": 0.399,
+  "hz": 0.363
+ },
+ "pr_urn": {
+  "height": 1.05,
+  "hx": 0.268,
+  "hz": 0.273
+ },
+ "pr_statue": {
+  "height": 3.0,
+  "hx": 0.809,
+  "hz": 0.644
+ },
+ "pr_pillar": {
+  "height": 4.0,
+  "hx": 1.018,
+  "hz": 0.922
+ },
+ "pr_arch": {
+  "height": 5.4,
+  "hx": 0.562,
+  "hz": 2.186
+ },
+ "pr_wall": {
+  "height": 4.2,
+  "hx": 2.11,
+  "hz": 0.753
+ },
+ "pr_crypt": {
+  "height": 4.8,
+  "hx": 1.445,
+  "hz": 2.218
+ },
+ "pr_chest": {
+  "height": 1.0,
+  "hx": 0.446,
+  "hz": 0.591
+ },
+ "pr_shrine": {
+  "height": 3.4,
+  "hx": 1.186,
+  "hz": 1.116
+ },
+ "pr_brazier": {
+  "height": 1.8,
+  "hx": 0.481,
+  "hz": 0.477
+ },
+ "pr_bell": {
+  "height": 3.0,
+  "hx": 1.252,
+  "hz": 0.847
+ },
+ "pr_boat": {
+  "height": 4.2,
+  "hx": 2.531,
+  "hz": 1.376
+ },
+ "pr_ribs": {
+  "height": 3.4,
+  "hx": 1.676,
+  "hz": 3.779
+ },
+ "pr_rock_a": {
+  "height": 2.0,
+  "hx": 1.855,
+  "hz": 1.487
+ },
+ "pr_spikes": {
+  "height": 1.3,
+  "hx": 0.721,
+  "hz": 0.227
+ },
+ "pr_ballista": {
+  "height": 1.6,
+  "hx": 0.538,
+  "hz": 0.742
+ }
+}

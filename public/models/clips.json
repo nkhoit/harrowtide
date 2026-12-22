@@ -1,0 +1,918 @@
+{
+ "hero_warrior": {
+  "height": 1.95,
+  "clips": {
+   "idle_one": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_two": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_bow": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "run_one": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.306
+   },
+   "run_two": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.306
+   },
+   "run_bow": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.306
+   },
+   "slash_a": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "slash_b": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "heavy_a": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "heavy_b": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 0.8667,
+    "hit": 0.52
+   },
+   "thrust": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "stab_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "stab_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "kick": {
+    "dur": 0.5,
+    "hit": 0.45
+   },
+   "shoot": {
+    "dur": 0.5333,
+    "hit": 0.5
+   },
+   "xbow": {
+    "dur": 0.4333,
+    "hit": 0.2
+   },
+   "cast_a": {
+    "dur": 0.4667,
+    "hit": 0.45
+   },
+   "cast_b": {
+    "dur": 0.7333,
+    "hit": 0.56
+   },
+   "throw": {
+    "dur": 0.4333,
+    "hit": 0.48
+   },
+   "spin": {
+    "dur": 0.4,
+    "loop": true
+   },
+   "dodge": {
+    "dur": 0.4667
+   },
+   "leap": {
+    "dur": 0.7333,
+    "hit": 0.72
+   },
+   "roar": {
+    "dur": 0.7333,
+    "hit": 0.42
+   },
+   "dash": {
+    "dur": 0.3,
+    "loop": true
+   },
+   "channel": {
+    "dur": 1.0,
+    "loop": true
+   },
+   "meditate": {
+    "dur": 1.6,
+    "loop": true
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "en_shambler": {
+  "height": 1.8,
+  "clips": {
+   "walk": {
+    "dur": 1.3333,
+    "loop": true,
+    "speed": 0.482
+   },
+   "attack": {
+    "dur": 0.8667,
+    "hit": 0.5
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "en_skeleton": {
+  "height": 1.8,
+  "clips": {
+   "walk": {
+    "dur": 0.7333,
+    "loop": true,
+    "speed": 2.353
+   },
+   "attack": {
+    "dur": 0.8,
+    "hit": 0.42
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "en_ghoul": {
+  "height": 1.45,
+  "clips": {
+   "walk": {
+    "dur": 0.5667,
+    "loop": true,
+    "speed": 3.163
+   },
+   "attack": {
+    "dur": 0.6667,
+    "hit": 0.5
+   },
+   "death": {
+    "dur": 0.9
+   }
+  }
+ },
+ "en_brute": {
+  "height": 2.9,
+  "clips": {
+   "walk": {
+    "dur": 1.2667,
+    "loop": true,
+    "speed": 2.024
+   },
+   "attack": {
+    "dur": 1.2667,
+    "hit": 0.58
+   },
+   "death": {
+    "dur": 1.5
+   }
+  }
+ },
+ "en_knight": {
+  "height": 2.15,
+  "clips": {
+   "walk": {
+    "dur": 1.0667,
+    "loop": true,
+    "speed": 1.593
+   },
+   "attack": {
+    "dur": 1.1,
+    "hit": 0.46
+   },
+   "death": {
+    "dur": 1.3
+   }
+  }
+ },
+ "en_wraith": {
+  "height": 2.1,
+  "clips": {
+   "walk": {
+    "dur": 1.7,
+    "loop": true,
+    "speed": 1.66
+   },
+   "attack": {
+    "dur": 0.8,
+    "hit": 0.5
+   },
+   "death": {
+    "dur": 0.9
+   }
+  }
+ },
+ "en_hound": {
+  "height": 1.25,
+  "clips": {
+   "walk": {
+    "dur": 0.4667,
+    "loop": true,
+    "speed": 6.964
+   },
+   "attack": {
+    "dur": 0.7,
+    "hit": 0.46
+   },
+   "death": {
+    "dur": 0.9
+   }
+  }
+ },
+ "hero_wizard": {
+  "height": 1.95,
+  "clips": {
+   "idle_one": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_two": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_bow": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "run_one": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.267
+   },
+   "run_two": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.267
+   },
+   "run_bow": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.267
+   },
+   "slash_a": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "slash_b": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "heavy_a": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "heavy_b": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 0.8667,
+    "hit": 0.52
+   },
+   "thrust": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "stab_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "stab_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "kick": {
+    "dur": 0.5,
+    "hit": 0.45
+   },
+   "shoot": {
+    "dur": 0.5333,
+    "hit": 0.5
+   },
+   "xbow": {
+    "dur": 0.4333,
+    "hit": 0.2
+   },
+   "cast_a": {
+    "dur": 0.4667,
+    "hit": 0.45
+   },
+   "cast_b": {
+    "dur": 0.7333,
+    "hit": 0.56
+   },
+   "throw": {
+    "dur": 0.4333,
+    "hit": 0.48
+   },
+   "spin": {
+    "dur": 0.4,
+    "loop": true
+   },
+   "dodge": {
+    "dur": 0.4667
+   },
+   "leap": {
+    "dur": 0.7333,
+    "hit": 0.72
+   },
+   "roar": {
+    "dur": 0.7333,
+    "hit": 0.42
+   },
+   "dash": {
+    "dur": 0.3,
+    "loop": true
+   },
+   "channel": {
+    "dur": 1.0,
+    "loop": true
+   },
+   "meditate": {
+    "dur": 1.6,
+    "loop": true
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "hero_monk": {
+  "height": 1.88,
+  "clips": {
+   "idle_one": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_two": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_bow": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "run_one": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.159
+   },
+   "run_two": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.159
+   },
+   "run_bow": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 4.159
+   },
+   "slash_a": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "slash_b": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "heavy_a": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "heavy_b": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 0.8667,
+    "hit": 0.52
+   },
+   "thrust": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "stab_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "stab_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "kick": {
+    "dur": 0.5,
+    "hit": 0.45
+   },
+   "shoot": {
+    "dur": 0.5333,
+    "hit": 0.5
+   },
+   "xbow": {
+    "dur": 0.4333,
+    "hit": 0.2
+   },
+   "cast_a": {
+    "dur": 0.4667,
+    "hit": 0.45
+   },
+   "cast_b": {
+    "dur": 0.7333,
+    "hit": 0.56
+   },
+   "throw": {
+    "dur": 0.4333,
+    "hit": 0.48
+   },
+   "spin": {
+    "dur": 0.4,
+    "loop": true
+   },
+   "dodge": {
+    "dur": 0.4667
+   },
+   "leap": {
+    "dur": 0.7333,
+    "hit": 0.72
+   },
+   "roar": {
+    "dur": 0.7333,
+    "hit": 0.42
+   },
+   "dash": {
+    "dur": 0.3,
+    "loop": true
+   },
+   "channel": {
+    "dur": 1.0,
+    "loop": true
+   },
+   "meditate": {
+    "dur": 1.6,
+    "loop": true
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "hero_hunter": {
+  "height": 1.82,
+  "clips": {
+   "idle_one": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_two": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_bow": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "run_one": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 3.991
+   },
+   "run_two": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 3.991
+   },
+   "run_bow": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 3.991
+   },
+   "slash_a": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "slash_b": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "heavy_a": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "heavy_b": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 0.8667,
+    "hit": 0.52
+   },
+   "thrust": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "stab_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "stab_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "kick": {
+    "dur": 0.5,
+    "hit": 0.45
+   },
+   "shoot": {
+    "dur": 0.5333,
+    "hit": 0.5
+   },
+   "xbow": {
+    "dur": 0.4333,
+    "hit": 0.2
+   },
+   "cast_a": {
+    "dur": 0.4667,
+    "hit": 0.45
+   },
+   "cast_b": {
+    "dur": 0.7333,
+    "hit": 0.56
+   },
+   "throw": {
+    "dur": 0.4333,
+    "hit": 0.48
+   },
+   "spin": {
+    "dur": 0.4,
+    "loop": true
+   },
+   "dodge": {
+    "dur": 0.4667
+   },
+   "leap": {
+    "dur": 0.7333,
+    "hit": 0.72
+   },
+   "roar": {
+    "dur": 0.7333,
+    "hit": 0.42
+   },
+   "dash": {
+    "dur": 0.3,
+    "loop": true
+   },
+   "channel": {
+    "dur": 1.0,
+    "loop": true
+   },
+   "meditate": {
+    "dur": 1.6,
+    "loop": true
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "hero_thief": {
+  "height": 1.8,
+  "clips": {
+   "idle_one": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_two": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "idle_bow": {
+    "dur": 2.4,
+    "loop": true
+   },
+   "run_one": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 3.946
+   },
+   "run_two": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 3.946
+   },
+   "run_bow": {
+    "dur": 0.6,
+    "loop": true,
+    "speed": 3.946
+   },
+   "slash_a": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "slash_b": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "heavy_a": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "heavy_b": {
+    "dur": 0.8,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 0.8667,
+    "hit": 0.52
+   },
+   "thrust": {
+    "dur": 0.5333,
+    "hit": 0.42
+   },
+   "stab_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "stab_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_a": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "hook_b": {
+    "dur": 0.3333,
+    "hit": 0.4
+   },
+   "kick": {
+    "dur": 0.5,
+    "hit": 0.45
+   },
+   "shoot": {
+    "dur": 0.5333,
+    "hit": 0.5
+   },
+   "xbow": {
+    "dur": 0.4333,
+    "hit": 0.2
+   },
+   "cast_a": {
+    "dur": 0.4667,
+    "hit": 0.45
+   },
+   "cast_b": {
+    "dur": 0.7333,
+    "hit": 0.56
+   },
+   "throw": {
+    "dur": 0.4333,
+    "hit": 0.48
+   },
+   "spin": {
+    "dur": 0.4,
+    "loop": true
+   },
+   "dodge": {
+    "dur": 0.4667
+   },
+   "leap": {
+    "dur": 0.7333,
+    "hit": 0.72
+   },
+   "roar": {
+    "dur": 0.7333,
+    "hit": 0.42
+   },
+   "dash": {
+    "dur": 0.3,
+    "loop": true
+   },
+   "channel": {
+    "dur": 1.0,
+    "loop": true
+   },
+   "meditate": {
+    "dur": 1.6,
+    "loop": true
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "en_cultist": {
+  "height": 1.85,
+  "clips": {
+   "walk": {
+    "dur": 1.0,
+    "loop": true,
+    "speed": 1.199
+   },
+   "attack": {
+    "dur": 1.0667,
+    "hit": 0.6
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "en_bloater": {
+  "height": 2.0,
+  "clips": {
+   "walk": {
+    "dur": 1.0,
+    "loop": true,
+    "speed": 1.106
+   },
+   "attack": {
+    "dur": 1.0,
+    "hit": 0.5
+   },
+   "death": {
+    "dur": 1.1333
+   }
+  }
+ },
+ "boss_warden": {
+  "height": 4.2,
+  "clips": {
+   "idle": {
+    "dur": 2.6,
+    "loop": true
+   },
+   "walk": {
+    "dur": 1.3,
+    "loop": true,
+    "speed": 2.806
+   },
+   "attack": {
+    "dur": 1.3,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 1.5,
+    "hit": 0.52
+   },
+   "roar": {
+    "dur": 1.4,
+    "hit": 0.42
+   },
+   "death": {
+    "dur": 2.2
+   }
+  }
+ },
+ "boss_brine": {
+  "height": 4.0,
+  "clips": {
+   "idle": {
+    "dur": 2.6,
+    "loop": true
+   },
+   "walk": {
+    "dur": 1.2,
+    "loop": true,
+    "speed": 2.574
+   },
+   "attack": {
+    "dur": 1.1,
+    "hit": 0.5
+   },
+   "cast": {
+    "dur": 1.4,
+    "hit": 0.56
+   },
+   "hex": {
+    "dur": 1.2,
+    "hit": 0.6
+   },
+   "roar": {
+    "dur": 1.4,
+    "hit": 0.42
+   },
+   "death": {
+    "dur": 2.2
+   }
+  }
+ },
+ "boss_king": {
+  "height": 4.8,
+  "clips": {
+   "idle": {
+    "dur": 2.6,
+    "loop": true
+   },
+   "walk": {
+    "dur": 1.3333,
+    "loop": true,
+    "speed": 3.273
+   },
+   "attack": {
+    "dur": 1.2667,
+    "hit": 0.46
+   },
+   "sweep": {
+    "dur": 1.1333,
+    "hit": 0.46
+   },
+   "slam": {
+    "dur": 1.5,
+    "hit": 0.52
+   },
+   "cast": {
+    "dur": 1.6,
+    "hit": 0.56
+   },
+   "roar": {
+    "dur": 1.5,
+    "hit": 0.42
+   },
+   "death": {
+    "dur": 2.8
+   }
+  }
+ },
+ "ally_wolf": {
+  "height": 1.2,
+  "clips": {
+   "walk": {
+    "dur": 0.4667,
+    "loop": true,
+    "speed": 6.686
+   },
+   "attack": {
+    "dur": 0.5333,
+    "hit": 0.46
+   },
+   "death": {
+    "dur": 0.9
+   }
+  }
+ },
+ "en_crawler": {
+  "height": 0.62,
+  "clips": {
+   "walk": {
+    "dur": 0.4333,
+    "loop": true,
+    "speed": 4.865
+   },
+   "attack": {
+    "dur": 0.7,
+    "hit": 0.48
+   },
+   "death": {
+    "dur": 0.8
+   }
+  }
+ }
+}

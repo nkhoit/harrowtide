@@ -1,0 +1,21 @@
+{
+  "hero_warrior": {"kind": "humanoid", "height": 1.95, "clips": "hero", "sx": 0.125, "sz": 0.80},
+  "hero_wizard": {"kind": "humanoid", "height": 1.95, "clips": "hero"},
+  "hero_monk": {"kind": "humanoid", "height": 1.88, "clips": "hero"},
+  "hero_hunter": {"kind": "humanoid", "height": 1.82, "clips": "hero"},
+  "hero_thief": {"kind": "humanoid", "height": 1.80, "clips": "hero"},
+  "en_shambler": {"kind": "humanoid", "height": 1.8, "clips": {"walk": ["shamble", {}], "attack": ["swipe", {}], "death": ["death", {"g": "base"}]}},
+  "en_skeleton": {"kind": "humanoid", "height": 1.8, "weapon": {"id": "wp_sword", "scale": 0.95}, "clips": {"walk": ["march", {"dur": 0.72, "stride": 0.44, "lean": 14}], "attack": ["slash_a", {"dur": 0.8, "g": "armed"}], "death": ["death", {"g": "armed"}]}},
+  "en_ghoul": {"kind": "humanoid", "height": 1.45, "clips": {"walk": ["prowl", {}], "attack": ["swipe", {"dur": 0.65}], "death": ["death", {"g": "base", "dur": 0.9}]}},
+  "en_cultist": {"kind": "humanoid", "height": 1.85, "clips": {"walk": ["march", {"dur": 1.0, "stride": 0.3, "armed": false, "lean": 12}], "attack": ["hex_", {}], "death": ["death", {"g": "base"}]}},
+  "en_brute": {"kind": "humanoid", "yaw": -90, "height": 2.9, "clips": {"walk": ["stomp", {}], "attack": ["pound", {}], "death": ["death", {"g": "base", "dur": 1.5, "thick": 0.12}]}},
+  "en_bloater": {"kind": "humanoid", "height": 2.0, "clips": {"walk": ["waddle", {}], "attack": ["swipe", {"dur": 1.0}], "death": ["death", {"g": "base", "thick": 0.15}]}},
+  "en_knight": {"kind": "humanoid", "height": 2.15, "weapon": {"id": "wp_axe", "scale": 1.0}, "clips": {"walk": ["march", {"dur": 1.05, "stride": 0.36, "heavy": true}], "attack": ["heavy_a", {"dur": 1.1, "g": "heavy"}], "death": ["death", {"g": "heavy", "dur": 1.3}]}},
+  "en_wraith": {"kind": "humanoid", "yaw": -90, "height": 2.1, "legless": true, "clips": {"walk": ["glide", {}], "attack": ["swipe", {"dur": 0.8}], "death": ["death", {"g": "base", "dur": 0.9}]}},
+  "boss_warden": {"kind": "humanoid", "height": 4.2, "weapon": {"id": "wp_hammer", "scale": 2.1}, "clips": {"idle": ["boss_idle", {}], "walk": ["march", {"dur": 1.3, "stride": 0.4, "heavy": true, "lean": 12, "roll": 6}], "attack": ["heavy_a", {"dur": 1.3, "g": "heavy"}], "slam": ["slam", {"dur": 1.5, "g": "heavy"}], "roar": ["roar", {"dur": 1.4}], "death": ["death", {"g": "heavy", "dur": 2.2, "thick": 0.12}]}},
+  "boss_brine": {"kind": "humanoid", "height": 4.0, "clips": {"idle": ["boss_idle", {"g": "base"}], "walk": ["march", {"dur": 1.2, "stride": 0.36, "armed": false}], "attack": ["swipe", {"dur": 1.1}], "cast": ["cast_b", {"dur": 1.4}], "hex": ["hex_", {"dur": 1.2}], "roar": ["roar", {"dur": 1.4}], "death": ["death", {"g": "base", "dur": 2.2}]}},
+  "boss_king": {"kind": "humanoid", "height": 4.8, "weapon": {"id": "wp_sword", "scale": 3.1}, "clips": {"idle": ["boss_idle", {}], "walk": ["march", {"dur": 1.35, "stride": 0.42, "heavy": true}], "attack": ["heavy_a", {"dur": 1.25, "g": "heavy"}], "sweep": ["heavy_b", {"dur": 1.15, "g": "heavy"}], "slam": ["slam", {"dur": 1.5, "g": "heavy"}], "cast": ["cast_b", {"dur": 1.6}], "roar": ["roar", {"dur": 1.5}], "death": ["death", {"g": "heavy", "dur": 2.8}]}},
+  "en_hound": {"kind": "quad", "height": 1.25, "clips": {"walk": ["gallop", {}], "attack": ["bite", {}], "death": ["beast_death", {}]}},
+  "ally_wolf": {"kind": "quad", "height": 1.2, "clips": {"walk": ["gallop", {}], "attack": ["bite", {"dur": 0.55}], "death": ["beast_death", {}]}},
+  "en_crawler": {"kind": "crab", "height": 0.62, "clips": {"walk": ["scuttle", {}], "attack": ["pinch", {}], "death": ["crab_death", {}]}}
+}

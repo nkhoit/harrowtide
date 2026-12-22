@@ -1,0 +1,155 @@
+{
+  "styles": {
+    "humanoid": {
+      "prefix": "Square image. Full-body character reference on a plain flat light grey background, exact straight-on front view, the single character centered and filling the height of the frame with a small margin. ",
+      "suffix": " Standing upright in a perfectly symmetrical A-pose, arms straight and held well away from the body angled down at forty-five degrees, both hands closed in loose fists, empty hands holding nothing, legs apart with a clear gap between them, feet flat pointing forward. Even soft lighting, no cast shadow, realistic grim dark fantasy action-RPG character art, muted gritty colours, high detail."
+    },
+    "humanoid_sheet": {
+      "prefix": "Square image. Monster reference sheet on a plain flat light grey background. Every figure is a full-body exact straight-on front view, standing upright in a perfectly symmetrical A-pose with arms held well away from the body angled down at forty-five degrees, hands empty and closed in loose fists, legs apart with a clear gap between them, each figure centered in its own cell with a clear margin and never touching a neighbour. No dividing lines. ",
+      "suffix": " Even soft lighting, no cast shadows, realistic grim dark fantasy action-RPG monster art, muted gritty colours, high detail."
+    },
+    "prop_sheet": {
+      "prefix": "Square image. Game prop reference sheet on a plain flat light grey background. Every object is shown whole in a three-quarter view from slightly above, centered in its own cell with a clear margin, never touching a neighbour. No dividing lines. ",
+      "suffix": " Even soft lighting, no cast shadows, no ground plane, realistic grim dark fantasy action-RPG environment assets, muted gritty colours, high detail."
+    },
+    "weapon_sheet": {
+      "prefix": "Square image. Weapon reference sheet on a plain flat light grey background. Every weapon is an exact side profile standing perfectly vertical, head or tip at the top and grip at the bottom, centered in its own cell with a clear margin, never touching a neighbour. No dividing lines, no hands. ",
+      "suffix": " Even soft lighting, no cast shadows, realistic grim dark fantasy action-RPG weapon art, worn materials, high detail."
+    },
+    "icon_sheet": {
+      "prefix": "Landscape image with a 4:3 aspect ratio. A sheet of action-RPG skill icons, each filling its whole square cell edge to edge, separated only by thin straight pure black gutters. Each icon is one bold readable subject with strong silhouette and dramatic rim light against a very dark background, painterly grim dark fantasy style, high contrast, legible at small size. ",
+      "suffix": " No text, no letters, no borders or frames inside the cells."
+    },
+    "item_sheet": {
+      "prefix": "Landscape image with a 4:3 aspect ratio. A sheet of action-RPG inventory item icons, each filling its whole square cell, separated only by thin straight pure black gutters. Each icon is one single object centered on a near-black smoky background with dramatic rim light, painterly realistic grim dark fantasy style, high contrast, legible at small size. ",
+      "suffix": " No text, no letters, no borders or frames inside the cells."
+    },
+    "ui": {
+      "prefix": "Video game user interface element for a grim gothic action RPG, painterly realistic, dark corroded iron and tarnished bronze, perfectly front-on and symmetrical, on a fully transparent background. ",
+      "suffix": " No text, no letters, no watermark."
+    },
+    "ground": {
+      "prefix": "Square seamless tileable ground texture for a dark fantasy game, photographed from directly above with perfectly flat even lighting and no shadows, no perspective, no focal point, uniform density so that repetition is not noticeable. ",
+      "suffix": " Dark muted desaturated colours, realistic, high detail, edges wrap seamlessly."
+    }
+  },
+  "sheets": {
+    "hero_warrior": {"style": "humanoid", "out": "concepts", "prompt": "A grim battle-worn medieval warrior, stocky and broad, in blackened iron plate and chainmail with torn dark red cloth tassets that end above the knee, a fur mantle on the shoulders, an open-faced iron helmet showing a scarred bearded face, heavy iron boots."},
+    "hero_wizard": {"style": "humanoid", "out": "concepts", "prompt": "A gaunt old sorcerer with a grey beard and glowing pale blue eyes under a deep pointed hood, wearing layered midnight-blue robes with tarnished gold trim, the robe split at the front and cut at the knee so both trousered legs and tall boots are clearly visible, leather straps with vials and small tomes on the belt, bony hands with rune-inked skin, fitted sleeves."},
+    "enemies_a": {"style": "humanoid_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "en_shambler": "a drowned rotting corpse risen from the sea, bloated pale grey-green waterlogged skin with exposed ribs, tangled seaweed and a ragged loincloth, barnacles on one arm, milky eyes, slack broken jaw, bare feet",
+      "en_skeleton": "an undead skeleton warrior with thick yellowed bones crusted with barnacles, a dented rusty kettle helmet, scraps of rusted chainmail over the ribcage and a torn rag loincloth, cold glowing eye sockets",
+      "en_cultist": "a sinister tide cultist with a hood and a pale coral mask with no mouth, dark teal ragged robes cut at the knee, ropes and hooks and shells on the belt, thin arms with wet black hands",
+      "en_brute": "a hulking drowned ogre with a huge upper body and tiny sunken head, enormous long thick arms with oversized fists, slab-like grey-blue flesh stitched with ship rope, a rusted anchor chain around the torso, short thick legs, a torn sailcloth loincloth"}},
+    "beasts": {"style": "prop_sheet", "out": "concepts", "grid": [2, 2], "prompt": "Three of the objects in this sheet are living creatures instead of props.", "cells": {
+      "en_hound": "a skinless drowned hellhound, a lean canine standing on all four straight legs seen from the exact side facing right, exposed red-grey muscle and bone, spines along the back, long fanged snout, glowing eyes",
+      "ally_wolf": "a large dire wolf standing on all four straight legs seen from the exact side facing right, thick shaggy silver-grey fur, scarred muzzle, worn leather collar, pale eyes",
+      "en_crawler": "a dog-sized deep-sea crab-spider horror with a flat spiked blue-black barnacled carapace, eight thick jointed legs spread wide, two serrated claws, a cluster of glowing teal eyes",
+      "pr_ballista": "a compact wooden and iron ballista turret on a tripod stand loaded with a heavy bolt"}},
+    "hero_monk": {"style": "humanoid", "out": "concepts", "prompt": "A muscular warrior monk with a shaved head and faded blue tattoos across a bare scarred chest, heavy wooden prayer beads around the neck, a saffron-orange sash and waist wrap ending above the knee, loose dark trousers bound at the shins with cloth wraps, bandage-wrapped forearms and fists, simple sandals."},
+    "hero_hunter": {"style": "humanoid", "out": "concepts", "prompt": "A weathered female monster hunter in a dark moss-green hood and short shoulder capelet, brown layered leather armour with fur trim, a quiver strap across the chest, leather bracers, a belt of pouches and small bones, dark trousers and tall laced boots, stern face visible beneath the hood."},
+    "hero_thief": {"style": "humanoid", "out": "concepts", "prompt": "A lean female assassin in close-fitting black and dark violet leather armour, a cloth half-mask covering the lower face, a tight hood, a short tattered purple scarf wound around the neck, throwing knives strapped to the thighs and chest, slim boots, fingerless gloves."},
+    "weapons_a": {"style": "weapon_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "wp_sword": "a heavy one-handed medieval longsword with a wide notched steel blade, thick iron crossguard and leather-wrapped grip",
+      "wp_axe": "a huge two-handed double-bladed greataxe with a thick iron-banded wooden haft",
+      "wp_hammer": "a massive two-handed warhammer with a brutal square iron head engraved with runes and a thick leather-wrapped haft",
+      "wp_staff": "a tall gnarled wooden wizard staff whose twisted top grips a large glowing blue crystal"}},
+    "tx_mud": {"style": "ground", "out": "textures", "prompt": "Wet dark tidal mud with small pebbles, broken shells and shallow glistening ripples."},
+    "tx_grass": {"style": "ground", "out": "textures", "prompt": "Dead trampled grey-brown grass, moss and rotting leaves over black soil."},
+    "tx_stone": {"style": "ground", "out": "textures", "prompt": "Ancient worn irregular abbey flagstones, cracked and dirty with moss and mud in the joints."},
+    "vfx": {"out": "textures", "grid": [4, 4], "prompt": "Square image. A particle texture atlas for a game engine, greyscale white on pure black, each element centered in its cell and fading fully to black before the cell edges, no dividing lines.", "cells": {
+      "fx_smoke0": "a dense billowing smoke puff", "fx_smoke1": "a wispy smoke puff", "fx_smoke2": "a turbulent dust cloud", "fx_smoke3": "a torn curling smoke wisp",
+      "fx_flame0": "a single tongue of flame", "fx_flame1": "a wide licking flame", "fx_flame2": "a round fireball burst", "fx_flame3": "a rising flame wisp",
+      "fx_spark0": "a sharp four-point star glint", "fx_spark1": "a radial starburst impact flash with many thin rays", "fx_spark2": "a thin horizontal elongated spark streak", "fx_spark3": "an irregular jagged impact splash",
+      "fx_shard0": "a sharp ice crystal shard", "fx_shard1": "a jagged stone chip", "fx_blood0": "a liquid droplet splash with trailing drops", "fx_ring0": "a thin circular shockwave ring with soft irregular edges"}},
+    "decals_blood": {"out": "textures", "grid": [2, 2], "prompt": "Square image. Four different top-down blood splatter decals in solid pure black ink on a pure white background, irregular organic pools with droplets and directional streaks, no shading.", "cells": {
+      "dc_blood_0": "a dense round pool with droplets around it", "dc_blood_1": "a long directional spray streaking to the right", "dc_blood_2": "a scattered burst of medium drops", "dc_blood_3": "a smeared drag mark with splashes"}},
+    "decals_ground": {"out": "textures", "grid": [2, 2], "prompt": "Square image. Four different top-down circular visual effect decals in pure white on a pure black background, each centered in its cell and fading out before the cell edges.", "cells": {
+      "dc_crack": "a radial impact crack fracture in stone, thick jagged cracks from a shattered centre", "dc_rune": "a ritual tide circle made of three concentric rings with invented wave-like glyphs between them and a seven-spoked eye at the centre, no stars and no real-world religious symbols", "dc_scorch": "a soft blotchy scorch burn mark with radial streaks", "dc_frost": "a radial frost crystal pattern with feathered ice dendrites"}},
+    "enemies_b": {"style": "humanoid_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "en_bloater": "a grotesquely bloated plague corpse with a gigantic swollen belly glowing sickly yellow-green from within, stretched veins, short stubby arms and legs, a small lolling head, torn sackcloth scraps",
+      "en_knight": "a drowned undead knight in heavy corroded green-black bronze plate armour crusted with barnacles and coral, a closed great helm with cold blue light behind the visor slit, a tattered navy tabard ending at the knees, spiked pauldrons",
+      "en_wraith": "a floating ghostly wraith, a hollow black hood with two pale lights inside, a long ragged pale burial shroud tapering into torn strips below with no legs or feet, skeletal arms with long claws, chains over the shoulders",
+      "en_ghoul": "a small hunched drowned ghoul with oversized claws, a wide fanged mouth, slick black skin and a finned spine"}},
+    "boss_warden": {"style": "humanoid", "out": "concepts", "prompt": "A giant executioner boss monster, a massively muscled obese brute with a rusted iron gibbet cage locked around his head, a stained leather butcher apron, chains and meat hooks hanging from the belt, iron shackles on both thick wrists, scarred pallid flesh, heavy boots."},
+    "boss_brine": {"style": "humanoid", "out": "concepts", "prompt": "A tall monstrous drowned sea witch boss with a mass of thick black tentacles for hair falling to her shoulders, a pale cracked porcelain-like face with black weeping eyes, a crown of coral spikes, a corseted dress of rotten sailcloth and fishing nets cut at the knee, long thin arms with webbed clawed hands."},
+    "boss_king": {"style": "humanoid", "out": "concepts", "prompt": "A towering undead king final boss, a horned black iron crown fused to a bare skull with burning ember-orange eyes, jagged massive black plate armour with glowing orange cracks, huge spiked pauldrons, a short torn crimson tabard, skeletal gauntleted hands, heavy sabatons."},
+    "props_a": {"style": "prop_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "pr_tree_a": "a dead twisted leafless tree with a thick gnarled black trunk, exposed roots and a few heavy crooked branches",
+      "pr_tree_b": "a dead tree trunk split by lightning, broken at the top with jagged splinters and three thick short branches, roots gripping a mound of mud",
+      "pr_gibbet": "a wooden gallows post with an iron gibbet cage hanging from its arm by a chain, a skeleton slumped inside the cage",
+      "pr_banner": "a tattered dark red war banner on an iron-shod pole topped with a horned skull, planted in a small pile of stones"}},
+    "props_b": {"style": "prop_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "pr_grave_a": "a leaning cracked medieval gravestone with a rounded top, worn carved skull relief and moss at the base",
+      "pr_grave_b": "a tall weathered stone ring-cross grave marker, chipped and mossy, on a small stone plinth",
+      "pr_urn": "a tall cracked clay burial urn with a carved band of skulls and a sealed lid",
+      "pr_statue": "a weathered stone statue of a hooded weeping angel with folded wings on a square plinth, one arm broken off"}},
+    "props_c": {"style": "prop_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "pr_pillar": "a broken gothic stone pillar with a square base, snapped at two thirds of its height, rubble at the foot",
+      "pr_arch": "a freestanding ruined gothic stone archway, two thick columns joined by a pointed arch, cracked and mossy",
+      "pr_wall": "a ruined section of gothic abbey wall of large weathered stone blocks with one broken pointed arch window and a crumbling jagged top edge",
+      "pr_crypt": "a small gothic stone mausoleum with a pitched slate roof, a heavy iron door, carved skulls and corner buttresses"}},
+    "props_d": {"style": "prop_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "pr_chest": "a heavy closed treasure chest of dark oak bound in ornate tarnished gold and iron bands with a skull-shaped lock",
+      "pr_shrine": "an ancient black stone obelisk covered in carved runes on a round stepped stone base with melted candles around its foot",
+      "pr_brazier": "a tall standing iron brazier with three legs and a wide spiked bowl of dark coals",
+      "pr_bell": "a large ornate bronze temple bell with engraved scripture hanging in a heavy wooden frame"}},
+    "props_e": {"style": "prop_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "pr_boat": "a wrecked wooden fishing boat hull tilted on its side, broken ribs and planks showing, a snapped mast, rotting nets and barnacles",
+      "pr_ribs": "the giant bleached ribcage and spine of a dead leviathan, thick curved ribs arching upward out of a low mound of mud",
+      "pr_rock_a": "a cluster of jagged wet black sea rocks with barnacles and a little moss",
+      "pr_spikes": "a low barricade of crossed sharpened wooden stakes lashed together with rope, stained with old blood"}},
+    "weapons_b": {"style": "weapon_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "wp_wand": "a short thick bone and silver magic wand with a glowing violet gem at the tip",
+      "wp_sceptre": "a heavy golden ritual sceptre with a flanged head enclosing a glowing pale yellow gem",
+      "wp_claw": "a fist weapon with three long curved steel claw blades pointing up from a leather and iron knuckle guard",
+      "wp_quarterstaff": "a thick dark wood quarterstaff with heavy engraved bronze caps at both ends and cloth wrapped around the middle"}},
+    "weapons_c": {"style": "weapon_sheet", "out": "concepts", "grid": [2, 2], "cells": {
+      "wp_spear": "a long war spear with a broad leaf-shaped steel head, red tassels beneath it and a sturdy ash shaft",
+      "wp_bow": "a large recurve war bow of dark horn and wood with a leather grip, thick limbs and a taut bowstring",
+      "wp_crossbow": "a heavy medieval crossbow seen from directly above, stock at the bottom and bow limbs spread wide at the top, iron fittings",
+      "wp_dagger": "a wicked curved assassin's dagger with a wide serrated blade and a dark wrapped handle"}},
+    "icons_warrior": {"style": "icon_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Palette of blood red, iron and ember orange.", "cells": {
+      "sk_reave": "a broad blade sweeping a crescent arc of blood", "sk_quake": "a warhammer smashing the ground and splitting it into glowing fissures", "sk_ironstorm": "a whirling vortex of spinning steel blades", "sk_skyfall": "an armoured warrior plunging down from above weapon first",
+      "sk_bellow": "a helmeted warrior roaring with visible shockwaves", "sk_rush": "a heavy iron shield ramming forward with sparks", "sk_cinderfall": "a blade striking and scattering molten boulders of lava", "sk_gyre": "a thrown spinning battle axe with a circular motion trail",
+      "sk_standard": "a tattered red war banner planted in the earth radiating red light", "sk_bloodprice": "a gauntleted fist crushing a glowing red heart", "cl_warrior": "a front-facing horned iron helmet emblem", "sk_dodge": "a dark figure lunging sideways with grey motion streaks"}},
+    "icons_wizard": {"style": "icon_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Palette of deep blue, violet, ice and fire.", "cells": {
+      "sk_pyre": "a roaring fireball hurtling forward", "sk_winter": "a ring of ice spikes bursting outward", "sk_forked": "branching blue-white chain lightning", "sk_star": "a burning meteor falling from a black sky",
+      "sk_hail": "jagged ice shards raining down", "sk_rift": "a robed figure dissolving into violet light", "sk_rime": "a floating frozen crystal sphere shedding ice shards", "sk_cinderwall": "a wall of roaring flames",
+      "sk_ward": "three orbs of crackling lightning in orbit", "sk_unmaking": "a violet beam of annihilation fired from an outstretched hand", "cl_wizard": "a deep hood with two glowing blue eyes emblem", "ui_reroll": "a pair of carved bone dice"}},
+    "icons_monk": {"style": "icon_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Palette of saffron gold, white and storm teal.", "cells": {
+      "sk_fists": "a flurry of many golden glowing punching fists", "sk_tempest": "a flying kick wrapped in golden wind", "sk_bell": "a bronze temple bell ringing with golden shockwaves", "sk_palm": "an open palm emitting a thunderous golden wave",
+      "sk_gale": "a spiralling teal vortex pulling debris inward", "sk_shades": "three translucent spirit monks in fighting stances", "sk_serenity": "a meditating monk inside a glowing golden sphere", "sk_rupture": "a glowing palm print exploding out of a dark torso",
+      "sk_glacial": "a foot striking the ground and leaving a trail of ice crystals", "sk_beads": "a ring of large glowing prayer beads orbiting", "cl_monk": "a pair of wrapped hands pressed in prayer emblem", "ui_banish": "a burning torn parchment"}},
+    "icons_hunter": {"style": "icon_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Palette of moss green, bone and amber.", "cells": {
+      "sk_volley": "a fan of five arrows flying outward", "sk_rain": "a dense storm of black arrows raining from the sky", "sk_powder": "an arrow with a burning powder keg tip exploding", "sk_maw": "a jagged iron bear trap snapping shut",
+      "sk_vault": "a hooded archer leaping backward while shooting", "sk_hoarfrost": "a frozen arrow leaving a trail of ice", "sk_pack": "three snarling grey wolves", "sk_mark": "a glowing amber hunter's sigil burned over a skull",
+      "sk_siege": "a wooden ballista turret firing", "sk_fletch": "an arrow crackling with green-white lightning", "cl_hunter": "a wolf skull with crossed arrows emblem", "ui_skip": "a sealed coin purse with silver coins"}},
+    "icons_thief": {"style": "icon_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Palette of violet, black and venom green.", "cells": {
+      "sk_step": "a shadowy assassin lunging out of violet smoke with a dagger", "sk_knives": "a circular burst of throwing knives", "sk_blight": "a shattering flask releasing venom-green gas", "sk_cutthroat": "a gleaming dagger slashing a red streak across darkness",
+      "sk_veil": "a hooded figure vanishing in thick grey-violet smoke", "sk_disc": "a spinning serrated razor disc", "sk_double": "a hollow shadow duplicate of an assassin with a glowing core", "sk_hook": "a barbed grappling hook on a chain flying forward",
+      "sk_venom": "a dagger edge dripping glowing green poison", "sk_umbral": "a halo of floating violet shadow blades", "cl_thief": "a masked hooded face with violet eyes emblem", "ui_gold": "a small pile of tarnished gold coins"}},
+    "relics_a": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "cells": {
+      "rl_whetstone": "a fang-shaped whetstone wrapped in red cord", "rl_sinew": "a coil of glowing red sinew", "rl_lens": "a cracked monocle lens in a spider-shaped silver frame", "rl_thumb": "a mummified thumb on a black cord",
+      "rl_prism": "a three-faced floating glass prism splitting light", "rl_cinder": "a burning coal shaped like a heart", "rl_locket": "a frosted silver locket covered in ice", "rl_nail": "a huge iron nail crackling with lightning",
+      "rl_leech": "a polished dark red stone carved as a leech", "rl_candle": "a green-flamed candle made from a skeletal hand", "rl_soles": "a pair of worn winged leather sandals", "rl_glass": "an hourglass filled with black seawater"}},
+    "relics_b": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "cells": {
+      "rl_knuckle": "a giant's huge fossilised knuckle bone bound in iron", "rl_rib": "a golden rib bone glowing with holy light", "rl_lodestone": "a horseshoe-shaped black magnetic stone with small bones stuck to it", "rl_skull": "a human skull with open book pages inside it",
+      "rl_die": "a large bone die with skull pips", "rl_idol": "a small screaming red-stained clay idol", "rl_ledger": "a thick book bound in bones", "rl_twin": "a two-faced ivory idol",
+      "rl_chalice": "a tarnished silver chalice brimming with dark red liquid", "rl_drum": "a small war drum covered in tattooed hide", "rl_blackcandle": "a black candle burning with a dark violet flame", "rl_plate": "a round iron shield overgrown with barnacles"}},
+    "weapons_t1": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every weapon is plain, rusty and battered, shown diagonally from lower left to upper right.", "cells": {
+      "wi_sword_1": "a longsword", "wi_axe_1": "a two-handed greataxe", "wi_hammer_1": "a two-handed warhammer", "wi_staff_1": "a wooden wizard staff with a dull crystal", "wi_wand_1": "a bone wand", "wi_sceptre_1": "a flanged sceptre",
+      "wi_claw_1": "a three-bladed fist claw", "wi_quarterstaff_1": "a wooden quarterstaff with metal caps", "wi_spear_1": "a spear", "wi_bow_1": "a recurve bow", "wi_crossbow_1": "a crossbow", "wi_dagger_1": "a pair of daggers"}},
+    "weapons_t2": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every weapon is finely made with engraved polished steel, gold fittings and a faint magical blue glow, shown diagonally from lower left to upper right.", "cells": {
+      "wi_sword_2": "a longsword", "wi_axe_2": "a two-handed greataxe", "wi_hammer_2": "a two-handed warhammer", "wi_staff_2": "a wizard staff with a glowing crystal", "wi_wand_2": "a jewelled bone wand", "wi_sceptre_2": "a flanged sceptre",
+      "wi_claw_2": "a three-bladed fist claw", "wi_quarterstaff_2": "a quarterstaff with ornate metal caps", "wi_spear_2": "a spear", "wi_bow_2": "a recurve bow", "wi_crossbow_2": "a crossbow", "wi_dagger_2": "a pair of daggers"}},
+    "weapons_t3": {"style": "item_sheet", "out": "icons", "grid": [4, 3], "inset": 0.02, "prompt": "Every weapon is a legendary artefact of black metal and bone with burning orange runes, menacing silhouette and an intense orange glow, shown diagonally from lower left to upper right.", "cells": {
+      "wi_sword_3": "a longsword", "wi_axe_3": "a two-handed greataxe", "wi_hammer_3": "a two-handed warhammer", "wi_staff_3": "a wizard staff with a blazing crystal", "wi_wand_3": "a wand", "wi_sceptre_3": "a flanged sceptre",
+      "wi_claw_3": "a three-bladed fist claw", "wi_quarterstaff_3": "a quarterstaff", "wi_spear_3": "a spear", "wi_bow_3": "a recurve bow", "wi_crossbow_3": "a crossbow", "wi_dagger_3": "a pair of daggers"}},
+    "ui_orb": {"style": "ui", "out": "ui", "prompt": "Square image. A circular health globe frame: a thick round ring of corroded iron and bronze with two small hunched gargoyles clutching its lower left and lower right, thorned spikes at the top. The entire inside of the ring is an empty transparent hole, a perfect circle occupying the central sixty percent of the image."},
+    "ui_panel": {"style": "ui", "out": "ui", "prompt": "Square image. A square ornamental window frame of dark iron with tarnished bronze edging, elaborate corner pieces confined to the four corners and plain straight uniform rails between them so it can be nine-sliced. The interior is an empty transparent hole and the rails are thin, about seven percent of the width. The frame touches the edges of the image."},
+    "ui_slot": {"style": "ui", "out": "ui", "prompt": "Square image. A single square skill slot frame: a chunky bevelled dark iron border with tiny rivets and a thin bronze inner lip, the interior an empty transparent square hole taking up about eighty percent of the width. The frame touches the edges of the image."},
+    "ui_logo": {"out": "ui", "prompt": "Landscape image with a 3:1 aspect ratio on a fully transparent background. A video game title logo that reads exactly \"HARROWTIDE\" in a single line of tall sharp weathered gothic roman capitals forged from corroded iron, the lower halves of the letters stained and dripping as if drowned in black seawater with a faint cold teal glow at the waterline. No other text."},
+    "title": {"out": "ui", "prompt": "Landscape cinematic key art with a 16:9 aspect ratio for a grim dark fantasy action game. A lone armoured warrior seen from behind stands in the lower centre on a tidal mudflat, facing an endless wave of drowned undead rising out of a black sea under a huge pale moon, the silhouette of a ruined gothic abbey on the horizon to the right. Cold teal and black palette with one warm ember light from the warrior's torch, volumetric fog, painterly realism, oppressive scale. The upper third is dark empty sky for a title. No text."}
+  }
+}

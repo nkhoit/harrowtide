@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const BASE = import.meta.env.BASE_URL;
+export type ClipMeta = Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>;
+export interface PropMeta { height?: number; hx?: number; hz?: number; top?: number; bottom?: number }
+
+export const ENEMY_MODELS = ['en_shambler', 'en_skeleton', 'en_ghoul', 'en_cultist', 'en_brute', 'en_bloater', 'en_knight', 'en_wraith', 'en_hound', 'en_crawler', 'ally_wolf', 'boss_warden', 'boss_brine', 'boss_king'];
+const HEROES = ['hero_warrior', 'hero_wizard', 'hero_monk', 'hero_hunter', 'hero_thief'];
+const WEAPON_MODELS = ['sword', 'axe', 'hammer', 'staff', 'wand', 'sceptre', 'claw', 'quarterstaff', 'spear', 'bow', 'crossbow', 'dagger'].map((w) => 'wp_' + w);
+const PROPS = ['tree_a', 'tree_b', 'gibbet', 'banner', 'grave_a', 'grave_b', 'urn', 'statue', 'pillar', 'arch', 'wall', 'crypt', 'chest', 'shrine', 'brazier', 'bell', 'boat', 'ribs', 'rock_a', 'spikes', 'ballista'].map((p) => 'pr_' + p);
+
+export class Assets {
+  models: Record<string, GLTF> = {};
+  tex: Record<string, THREE.Texture> = {};
+  clips: Record<string, { height: number; clips: ClipMeta }> = {};
+  props: Record<string, PropMeta> = {};
+
+  async load(onProgress: (f: number) => void) {
+    const gl = new GLTFLoader(), tl = new THREE.TextureLoader();
+    let done = 0;
+    const jobs: Promise<unknown>[] = [];
+    const total = () => jobs.length;
+    const step = <T>(p: Promise<T>) => { const q = p.then((v) => { onProgress(++done / total()); return v; }); jobs.push(q); return q; };
+    const json = (u: string) => fetch(BASE + u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
+    step(json('models/clips.json').then((j) => (this.clips = j)));
+    step(json('models/props.json').then((j) => (this.props = j)));
+    for (const id of [...ENEMY_MODELS, ...HEROES, ...WEAPON_MODELS, ...PROPS]) step(gl.loadAsync(`${BASE}models/${id}.glb`).then((g) => (this.models[id] = g)));
+    const tex = (key: string, file: string, srgb: boolean, repeat: boolean) => step(tl.loadAsync(`${BASE}tex/${file}.webp`).then((t) => {
+      // The ground shader linearises colour itself, so every texture here is sampled raw.
+      t.colorSpace = THREE.NoColorSpace;
+      if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = srgb ? 8 : 4;
+      this.tex[key] = t;
+    }));
+    for (const k of ['mud', 'grass', 'stone']) { tex(k, 'tx_' + k, true, true); tex(k + 'H', `tx_${k}_h`, false, true); }
+    tex('vfx', 'vfx', false, false);
+    tex('decals', 'decals', false, false);
+    await Promise.all(jobs);
+    for (const id of [...PROPS, ...WEAPON_MODELS]) {
+      const m = this.propMesh(id).material as THREE.MeshStandardMaterial;
+      m.roughness = 0.8;
+      if (m.map) m.map.anisotropy = 4;
+    }
+  }
+
+  propMesh(id: string): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {
+    let m!: THREE.Mesh;
+    this.models[id].scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) m = o as THREE.Mesh; });
+    return m as THREE.Mesh<THREE.BufferGeometry, THREE.Material>;
+  }
+  prop(id: string): THREE.Mesh {
+    const s = this.propMesh(id), m = new THREE.Mesh(s.geometry, s.material);
+    m.castShadow = m.receiveShadow = true;
+    return m;
+  }
+}
