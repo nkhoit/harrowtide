@@ -7,8 +7,24 @@ const p = await b.newPage({ viewport: { width: 1600, height: 900 } }), errs = []
 p.on('pageerror', (e) => errs.push(e.stack.slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
 const ok = (n, v, x = '') => console.log(v ? 'PASS' : 'FAIL', n, x);
 const G = (f, a) => p.evaluate(f, a), W = (t) => p.waitForTimeout(t);
-await p.goto(url); await p.waitForSelector('#title .btn', { timeout: 60000 });
-await p.keyboard.press('Enter'); await p.waitForSelector('#select .who'); await W(700);
+await p.goto(url); await p.waitForSelector('#select .who', { timeout: 60000 }); await W(700);
+ok('loading leads straight to class select', !(await p.$('#title')) && (await p.isVisible('#select .info .btn')));
+// Every skill of every class explains itself on hover, on screen and clear of the icon row
+for (const [i, name] of ['Warrior', 'Wizard', 'Monk', 'Hunter', 'Thief'].entries()) {
+  const who = await (await p.$(`.who:nth-child(${i + 1})`)).boundingBox(); await p.mouse.move(who.x + who.width / 2, who.y - 100); await W(350);
+  const icons = await p.$$('#select .kit img'), first = await icons[0].boundingBox(), bad = [], texts = new Set();
+  await p.mouse.move(first.x + 25, first.y + 25, { steps: 12 });
+  for (const ic of icons) {
+    const b = await ic.boundingBox(); await p.mouse.move(b.x + 25, b.y + 25);
+    const t = await p.$('#select .tip'), v = await t.isVisible(), r = v && (await t.boundingBox()), text = v ? await t.innerText() : '';
+    if (!v || r.x < 0 || r.y < 0 || r.x + r.width > 1600 || r.y + r.height > b.y || !/cooldown/i.test(text) || !/Level 4[^]*Level 7/.test(text)) bad.push(await ic.getAttribute('alt'));
+    texts.add(text);
+  }
+  ok(`${name}: skills explain themselves on hover`, !bad.length && texts.size === icons.length && (await p.textContent('.who.on')) === name, bad.join(', '));
+  if (i === 4) await p.screenshot({ path: out + 'select_skill.png' });
+}
+await p.mouse.move(800, 20); await W(50); ok('the skill panel closes', !(await p.isVisible('#select .tip')));
+const lit = await (await p.$('.who:nth-child(1)')).boundingBox(); await p.mouse.move(lit.x + lit.width / 2, lit.y - 100); await W(350); await p.mouse.move(800, 20);
 await p.keyboard.press('ArrowRight'); await W(500);
 ok('arrow keys change class', (await p.textContent('.who.on')) === 'Wizard'); await p.screenshot({ path: out + 'select.png' });
 await p.click('#select .info .btn'); await W(900);

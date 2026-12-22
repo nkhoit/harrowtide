@@ -16,7 +16,7 @@ import { CLASS_INFO, Game, makeCrowds } from './game/game';
 import { Hero } from './game/hero';
 import { GameMap } from './game/map';
 import { CLASS_IDS, type ClassId } from './game/types';
-import { Hud, big, clock, el, esc, icon } from './ui/hud';
+import { Hud, big, clock, el, esc, icon, skillCard } from './ui/hud';
 
 const BASE = import.meta.env.BASE_URL, ui = document.getElementById('ui')!, canvas = document.getElementById('view') as HTMLCanvasElement;
 interface Settings { master: number; music: number; quality: Quality; shake: number; fps: boolean }
@@ -78,26 +78,43 @@ class Stage {
 // ------------------------------------------------------------------ screens
 const title = el('div', { id: 'title', className: 'screen' }, `<img src="${BASE}ui/ui_logo.webp" alt="Harrowtide"><div class="bar"><i></i></div>`);
 const buildSha = import.meta.env.VITE_BUILD_SHA;
-if (buildSha) title.append(el('small', { className: 'build', textContent: `Build ${buildSha.slice(0, 7)}` }));
 ui.append(title);
 let selectUi: HTMLElement | null = null;
 
 function openSelect() {
   game?.dispose(); game = null; hud.show(false); hideEnd();
   stage = new Stage(); mode = 'select'; paused = false; view.low = view.hurt = 0; audio.intensity(0, true);
-  const s = (selectUi = el('div', { id: 'select', className: 'screen' }, '<h1>Who walks the flats tonight?</h1><div class="names"></div><div class="panel info"></div>'));
-  const info = s.querySelector('.info')!, names = s.querySelector('.names')!, tags: Record<string, HTMLElement> = {};
+  const s = (selectUi = el('div', { id: 'select', className: 'screen' }, '<h1>Who walks the flats tonight?</h1><div class="names"></div><div class="panel info"></div><div class="panel tip hidden"></div>'));
+  if (buildSha) s.append(el('small', { className: 'build', textContent: `Build ${buildSha.slice(0, 7)}` }));
+  const info = s.querySelector('.info')!, tip = s.querySelector<HTMLElement>('.tip')!, names = s.querySelector('.names')!, tags: Record<string, HTMLElement> = {};
   const choose = (c: ClassId) => {
     if (stage!.over !== c) audio.play('hover', 0.4);
     stage!.over = c;
     const I = CLASS_INFO[c];
     for (const k in tags) tags[k].classList.toggle('on', k === c);
-    info.innerHTML = `<div><h2>${I.name}</h2><p>${I.blurb}</p><div class="trait">${I.trait}</div><div class="kit">${classSkills(c).map((k) => `<img src="${icon('sk_' + k.id)}" title="${esc(k.name)}: ${esc(k.desc)}" alt="${esc(k.name)}">`).join('')}</div></div><button class="btn">Begin</button>`;
+    info.innerHTML = `<div><h2>${I.name}</h2><p>${I.blurb}</p><div class="trait">${I.trait}</div><div class="kit">${classSkills(c).map((k) => `<img src="${icon('sk_' + k.id)}" data-skill="${k.id}" alt="${esc(k.name)}">`).join('')}</div></div><button class="btn">Begin</button>`;
     info.querySelector('button')!.addEventListener('click', (e) => { e.stopPropagation(); startRun(c); });
+    tip.classList.add('hidden');
+    info.querySelectorAll<HTMLElement>('[data-skill]').forEach((i) => {
+      i.addEventListener('mouseenter', () => {
+        tip.innerHTML = skillCard(i.dataset.skill!); tip.classList.remove('hidden');
+        const b = i.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, b.left + b.width / 2 - tip.offsetWidth / 2)) + 'px'; tip.style.top = b.top - tip.offsetHeight - 12 + 'px';
+      });
+      i.addEventListener('mouseleave', () => tip.classList.add('hidden'));
+    });
   };
   for (const c of CLASS_IDS) names.append((tags[c] = el('div', { className: 'who' }, CLASS_INFO[c].name)));
   const pick = (e: MouseEvent) => { let b: ClassId | null = null, bd = innerWidth * 0.07; for (const o of stage!.heroes) { const q = stage!.screen(o, 1); const d = Math.abs(q.x - e.clientX); if (d < bd && Math.abs(q.y - e.clientY) < innerHeight * 0.3) { bd = d; b = o.cls; } } return b; };
-  s.addEventListener('mousemove', (e) => { const b = pick(e); s.style.cursor = b ? 'pointer' : ''; if (b && !(e.target as HTMLElement).closest('.info') && b !== stage!.over) choose(b); });
+  // A hero must be rested on, so crossing one on the way down to the skills does not change class.
+  let resting: ClassId | null = null, rest = 0;
+  s.addEventListener('mousemove', (e) => {
+    const b = (e.target as HTMLElement).closest('.info') ? null : pick(e);
+    s.style.cursor = b ? 'pointer' : '';
+    if (b === resting) return;
+    resting = b; clearTimeout(rest);
+    if (b && b !== stage!.over) rest = window.setTimeout(() => { if (selectUi === s) choose(b); }, 130);
+  });
   s.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('.info')) return; const b = pick(e); if (b) startRun(b); });
   ui.append(s);
   (s as HTMLElement & { place?: () => void }).place = () => { for (const o of stage!.heroes) { const q = stage!.screen(o, -0.12); tags[o.cls].style.left = q.x + 'px'; tags[o.cls].style.top = q.y + 'px'; } };
@@ -154,8 +171,7 @@ function openEnd(won: boolean) {
 input.onKey = (code) => {
   audio.unlock();
   if (code === 'Backquote') { settings.fps = !settings.fps; save(); }
-  if (mode === 'title' && ready && (code === 'Enter' || code === 'Space')) enter();
-  else if (mode === 'select' && stage) { const i = CLASS_IDS.indexOf(stage.over); if (code === 'Enter') startRun(stage.over); else if (code === 'ArrowLeft' || code === 'ArrowRight') { lastClass = CLASS_IDS[(i + (code === 'ArrowLeft' ? 4 : 1)) % 5]; stage.dispose(); selectUi?.remove(); openSelect(); } }
+  if (mode === 'select' && stage) { const i = CLASS_IDS.indexOf(stage.over); if (code === 'Enter') startRun(stage.over); else if (code === 'ArrowLeft' || code === 'ArrowRight') { lastClass = CLASS_IDS[(i + (code === 'ArrowLeft' ? 4 : 1)) % 5]; stage.dispose(); selectUi?.remove(); openSelect(); } }
   else if (mode === 'run' && game) {
     if (endUi) { if (code === 'Enter') startRun(game.cls); return; }
     if (code === 'Escape') setPause(!paused);
@@ -166,8 +182,7 @@ addEventListener('pointerdown', () => audio.unlock());
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'run' && game?.phase === 'play' && !paused) setPause(true); });
 
 // ------------------------------------------------------------------ boot
-let ready = false, last = performance.now(), fps = 60;
-function enter() { if (!ready) return; audio.unlock(); title.style.opacity = '0'; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 600); openSelect(); }
+let last = performance.now(), fps = 60;
 
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -197,11 +212,10 @@ async function boot() {
   warm.update(0.016); view.render();
   warm.dispose();
   bar.style.width = '100%';
-  ready = true;
-  title.querySelector('.bar')!.remove();
-  const b = el('button', { className: 'btn' }, 'Enter');
-  b.addEventListener('click', enter);
-  title.append(b);
+  // A click while loading, or a browser that trusts the site, already allows sound. Otherwise the first click or key starts it.
+  if (audio.ctx.state === 'running') audio.unlock();
+  title.style.opacity = '0'; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 600);
+  openSelect();
 }
 boot().catch((e) => { console.error(e); title.append(el('div', { style: 'font-size:18px;color:#e06252;background:#000c;padding:12px 20px' }, `Could not start: ${esc(String(e?.message ?? e))}`)); });
 requestAnimationFrame(frame);

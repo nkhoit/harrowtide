@@ -24,8 +24,7 @@ html, body { height: 100%; overflow: hidden; background: #050607; color: var(--b
 #title img { width: min(860px, 78vw); filter: drop-shadow(0 8px 30px #000); }
 #title .bar { width: min(420px, 60vw); height: 6px; background: #0009; border: 1px solid #5d4a30; }
 #title .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6b1512, var(--gold)); transition: width .2s; }
-#title .btn { font-size: 24px; padding: 15px 56px; }
-#title .build { position: absolute; right: 16px; bottom: 12px; color: var(--bone); font: 12px monospace; text-shadow: 0 1px 3px #000; }
+#select .build { position: absolute; right: 16px; bottom: 12px; color: var(--bone); font: 12px monospace; text-shadow: 0 1px 3px #000; }
 
 #select { justify-content: space-between; padding: 4.5vh 0 3.5vh; background: linear-gradient(#000a, #0000 22%, #0000 58%, #000c); }
 #select h1 { font: 600 34px var(--title); letter-spacing: .1em; text-shadow: 0 2px 12px #000; }
@@ -37,7 +36,7 @@ html, body { height: 100%; overflow: hidden; background: #050607; color: var(--b
 #select .info p { color: var(--bone); font-size: 18px; max-width: 62ch; }
 #select .info .trait { color: var(--teal); font-size: 16px; }
 #select .kit { display: flex; gap: 7px; margin-top: 8px; }
-#select .kit img { width: 50px; height: 50px; border: 1px solid #5d4a30; pointer-events: auto; }
+#select .kit img { width: 50px; height: 50px; border: 1px solid #5d4a30; pointer-events: auto; } #select .kit img:hover { border-color: var(--gold); filter: brightness(1.25); }
 #select .btn { font-size: 21px; padding: 16px 38px; }
 
 /* HUD */
@@ -104,7 +103,9 @@ html, body { height: 100%; overflow: hidden; background: #050607; color: var(--b
 .item li { list-style: none; color: #a9b9ea; } .item .power { color: var(--legendary); margin-top: 4px; } .item .fl { color: #8c7a5a; font-style: italic; font-size: 14px; } .item .note { color: var(--teal); font-size: 14px; }
 #compare .worn { opacity: .82; border-top: 1px solid #4a3b26; margin-top: 7px; padding-top: 6px; font-size: 14px; } #compare .worn h3 { font-size: 15px; }
 #compare .take { text-align: center; padding: 6px 0 0; color: var(--gold); font-weight: 700; }
-#tip { position: absolute; width: 310px; padding: 0 4px; z-index: 9; font-size: 15px; } #tip h3 { font: 700 18px var(--title); color: var(--gold); } #tip .tags { color: var(--dim); font-size: 13px; text-transform: capitalize; } #tip .next { color: var(--teal); margin-top: 4px; }
+#tip, .tip { position: absolute; width: 310px; padding: 0 4px; z-index: 9; font-size: 15px; } #tip h3, .tip h3 { font: 700 18px var(--title); color: var(--gold); } #tip .tags, .tip .tags { color: var(--dim); font-size: 13px; text-transform: capitalize; } #tip .next { color: var(--teal); margin-top: 4px; }
+#select .tip { width: 380px; font-size: 17px; pointer-events: none; } #select .tip h3 { font-size: 21px; } #select .tip .tags { font-size: 15px; margin: 1px 0 4px; }
+.grow { display: grid; grid-template-columns: auto 1fr; gap: 3px 11px; border-top: 1px solid #4a3b26; margin-top: 5px; padding-top: 6px; } .grow b { color: var(--teal); white-space: nowrap; }
 
 /* Level up */
 #levelup { background: radial-gradient(#0007, #000d); justify-content: center; gap: 22px; animation: fade .18s; }

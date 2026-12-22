@@ -22,11 +22,8 @@ page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack ?? e.message).s
 
 const t0 = Date.now();
 await page.goto(url);
-await page.waitForSelector('#title .btn', { timeout: 90000 });
+await page.waitForSelector('#select .who', { timeout: 90000 });
 console.log('loaded in', ((Date.now() - t0) / 1000).toFixed(1), 's');
-if (arg('title', false)) await page.screenshot({ path: `${out}/title.png` });
-await page.click('#title .btn');
-await page.waitForSelector('#select .who');
 await page.waitForTimeout(900);
 const spot = await page.evaluate((c) => { const n = [...document.querySelectorAll('#select .who')].find((e) => e.textContent.toLowerCase() === c); const b = n.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y - 120 }; }, cls);
 await page.mouse.move(spot.x, spot.y);

@@ -3,8 +3,8 @@ import { chromium } from 'playwright';
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 300)); });
-await p.goto('http://localhost:5173/'); await p.waitForSelector('#title .btn', { timeout: 60000 });
-await p.evaluate(() => { document.querySelector('#title').remove(); harrow.start('warrior', 5); const g = game; g.director.update = () => {}; g.u = g.update.bind(g); g.update = () => {}; document.querySelector('#hud').style.display = 'none'; });
+await p.goto('http://localhost:5173/'); await p.waitForSelector('#select .who', { timeout: 60000 });
+await p.evaluate(() => { harrow.start('warrior', 5); const g = game; g.director.update = () => {}; g.u = g.update.bind(g); g.update = () => {}; document.querySelector('#hud').style.display = 'none'; });
 const cells = [];
 for (const k of ['shambler', 'skeleton', 'crawler', 'ghoul', 'hound', 'cultist', 'bloater', 'wraith', 'knight', 'brute', 'warden', 'brine', 'king']) for (const st of ['walk', 'attack', 'death']) {
   const boss = ['warden', 'brine', 'king'].includes(k);

@@ -14,10 +14,9 @@ try {
   page.on('pageerror', e => errors.push(e.message));
   page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
   await page.goto(url ?? server.resolvedUrls.local[0]);
-  await page.waitForSelector('#title .btn', { timeout: 60000 });
-  assert.equal(await page.locator('#title .build').isVisible(), true, 'missing build label');
-  assert.equal(await page.innerText('#title .build'), `Build ${sha.slice(0, 7)}`);
-  await page.keyboard.press('Enter');
+  await page.waitForSelector('#select .info .btn', { timeout: 60000 });
+  assert.equal(await page.locator('#select .build').isVisible(), true, 'missing build label');
+  assert.equal(await page.innerText('#select .build'), `Build ${sha.slice(0, 7)}`);
   await page.click('#select .info .btn');
   await page.waitForFunction(() => window.game?.phase === 'play');
   assert.deepEqual(errors, []);

@@ -34,6 +34,14 @@ function statsWith(g: Game, w: Weapon): Stats {
 }
 export const dpsOf = (g: Game, w: Weapon) => { const b = WEAPONS[w.type], n = b.pattern === 'scatter' ? 3 : b.pattern === 'twin' ? 1.5 : 1; return weaponDps(statsWith(g, w), w, { mult: n, elem: b.elem, tags: b.tags }); };
 
+/** What a skill is and what it grows into, for reading before a run. */
+export function skillCard(id: string): string {
+  const d = SKILL[id];
+  return `<h3>${d.name}</h3><div class="tags">${d.tags.join(', ')}</div><div>${esc(d.desc)}</div>
+    <div class="tags">${d.base.cd ? `${d.base.cd}s cooldown` : 'No cooldown'}</div>
+    <div class="grow"><b>Level 4</b><span>${esc(d.up[2].t)}</span><b>Level 7</b><span>${esc(d.up[5].t)}</span></div>`;
+}
+
 export function itemHtml(g: Game, w: Weapon, against?: Weapon): string {
   const b = WEAPONS[w.type], d = dpsOf(g, w), diff = against ? (d / dpsOf(g, against) - 1) * 100 : 0;
   const leg = w.legendary, owned = leg && g.bar.levels[leg.skill];

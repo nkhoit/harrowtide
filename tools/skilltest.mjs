@@ -5,8 +5,7 @@ const p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = []
 p.on('pageerror', (e) => errs.push(e.stack.slice(0, 300)));
 p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
 await p.goto(process.argv[2] ?? 'http://localhost:5173/');
-await p.waitForSelector('#title .btn', { timeout: 60000 });
-await p.evaluate(() => document.querySelector('#title').remove());
+await p.waitForSelector('#select .who', { timeout: 60000 });
 await p.mouse.move(900, 340);
 let bad = 0;
 for (const cls of ['warrior', 'wizard', 'monk', 'hunter', 'thief']) {

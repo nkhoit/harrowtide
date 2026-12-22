@@ -5,9 +5,8 @@ const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11',
 const p = await b.newPage({ viewport: { width: 1920, height: 1080 } });
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error') console.log(m.text().slice(0, 300)); });
 await p.goto(process.argv[3] ?? 'http://localhost:5173/');
-await p.waitForSelector('#title .btn', { timeout: 60000 });
+await p.waitForSelector('#select .who', { timeout: 60000 });
 await p.evaluate(() => {
-  document.querySelector('#title').remove();
   window.harrow.start('wizard', 5);
   const g = window.game, u = g.update.bind(g);
   g.director.update = () => {}; g.phase = 'play';
