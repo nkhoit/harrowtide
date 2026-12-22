@@ -5,7 +5,7 @@ import { FIRE, basicAttack, castParams, crystal, trail, weaponGlow, type Cast } 
 import { cooldownOf } from './damage';
 import type { Game } from './game';
 import { CLASS_INFO } from './game';
-import { Hero, type Cut } from './hero';
+import { AURA, Hero, type Cut } from './hero';
 import { SLOTS } from './levelup';
 import { attackOf } from './loot';
 
@@ -60,6 +60,7 @@ export class Player {
     this.face = this.travel ? Math.atan2(this.travel.dx, this.travel.dz) + (this.travel.id === 'vault' ? Math.PI : 0) : fighting || sp < 0.3 ? this.aim : Math.atan2(this.vx, this.vz);
     this.hero.root.position.set(this.x, this.y, this.z);
     this.hero.update(dt, this.vx, this.vz, this.face, this.travel ? 40 : 18);
+    if (this.hp > 0 && this.y < 0.5) { const [r, gr, b] = AURA[g.cls]; g.fx.sprite(this.x, 0.12, this.z, 3.4, T.SOFT, [0.25 + r * 0.7, 0.25 + gr * 0.7, 0.25 + b * 0.7], 0.26); g.fx.sprite(this.x, 0.1, this.z, 1.7, T.SOFT, [0.3 + r, 0.3 + gr, 0.3 + b], 0.2); }
     // The staff's crystal gathers fire until the bolt leaves it.
     if (this.act?.id === 'attack' && !this.act.fired && g.weapon.type === 'staff') { const k = Math.min(1, this.act.t / this.act.at), t = this.hero.tip, col = attackOf(g.weapon).elem === 'cold' ? COL.cold : weaponGlow(g); g.fx.sprite(t.x, t.y, t.z, 0.35 + k * k * 0.75, T.SOFT, col, 0.15 + k * k * 0.5); if (R() < dt * 45) g.fx.burst(t.x, t.y, t.z, { n: 1, tile: T.SOFT, col, a: 0.8, size: [0.05, 0.1], spread: 0.6, inward: true, life: [0.08, 0.14] }); }
     if (sp > 2 && !this.travel && (this.stepT -= dt * sp) <= 0) { this.stepT = 2.5; g.sfx('step', 0.16, 0.85 + R() * 0.3); g.fx.burst(this.x, 0.08, this.z, { n: 1, tile: T.SMOKE2, col: COL.dust, a: 0.35, size: [0.35, 0.6], grow: 1.8, life: [0.3, 0.6], add: false }); }

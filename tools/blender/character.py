@@ -9,7 +9,7 @@ Poses are written in body-relative units, so every clip fits every humanoid:
   feet   (left+, forward+, up+) from the neutral stance, in leg lengths
   angles (yaw left+, pitch forward+, roll left+) in degrees
 """
-import bpy, json, math, sys
+import bpy, json, math, shutil, sys, tempfile, time
 from pathlib import Path
 import numpy as np
 from mathutils import Matrix, Vector, Quaternion
@@ -180,7 +180,8 @@ def make_armature(o, bones, J, H):
 
 def heat_weights(o, arm, names, H):
     """Blender's heat weights, solved on a watertight copy: on the game mesh the solver gives up over a single bad edge."""
-    for voxel in (0.011, 0.016, 0.022):
+    # Fins and rags that come loose in the copy get no weights of their own and borrow from the nearest part that did.
+    for voxel, enough in ((0.011, 0.9), (0.016, 0.9), (0.022, 0.9), (0.016, 0.5), (0.03, 0.5)):
         q = o.copy()
         q.data = o.data.copy()
         bpy.context.scene.collection.objects.link(q)
@@ -202,7 +203,7 @@ def heat_weights(o, arm, names, H):
         good = W.sum(1) > 0.05
         pv = coords(q)
         bpy.data.objects.remove(q)
-        if good.mean() > 0.9:
+        if good.mean() > enough:
             tree = KDTree(int(good.sum()))
             for i, x in enumerate(pv[good]):
                 tree.insert(x, i)
@@ -736,8 +737,15 @@ for id_, c in CFG.items():
     bpy.ops.object.select_all(action="SELECT")
     out = ROOT / f"public/models/{id_}.glb"
     out.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=str(out), use_selection=True, export_format="GLB", export_image_format="WEBP", export_image_quality=86,
+    tmp = Path(tempfile.gettempdir()) / out.name  # a dev server watching public/ can hold the old file for a moment
+    bpy.ops.export_scene.gltf(filepath=str(tmp), use_selection=True, export_format="GLB", export_image_format="WEBP", export_image_quality=86,
                               export_animations=True, export_animation_mode="ACTIONS", export_force_sampling=True, export_frame_range=False,
                               export_optimize_animation_size=True, export_yup=True, export_def_bones=False, export_tangents=False)
+    for _ in range(20):
+        try:
+            shutil.move(tmp, out)
+            break
+        except OSError:
+            time.sleep(0.25)
     print(f"CHAR {id_} {out.stat().st_size // 1024}KB clips {len(names)}", flush=True)
     meta_path.write_text(json.dumps(META, indent=1))

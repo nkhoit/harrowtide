@@ -1,7 +1,8 @@
-"""Retopologise dense sculpts into game meshes and bake colour, normals and occlusion.
+"""Retopologise dense sculpts into game meshes and bake colour, normals, occlusion and, where tools/repaint.py has been, materials.
 
 blender -b --python tools/blender/lowpoly.py -- [--only id,id] [--force]
-art/sculpts/<id>.solid.npz  ->  art/meshes/<id>.glb  (one mesh, one material, base colour + normal map)
+art/sculpts/<id>.solid.npz  ->  art/meshes/<id>.glb  (one mesh, one material: base colour, normal map, and
+an occlusion/roughness/metalness map for repainted characters)
 """
 import bpy, sys, time
 import numpy as np
@@ -13,8 +14,8 @@ only = args[args.index("--only") + 1].split(",") if "--only" in args else None
 
 # prefix: (triangles, texture size); first match wins.
 BUDGET = [
-    ("hero_", 13000, 1024), ("boss_", 11000, 1024), ("ally_", 3600, 512), ("en_crawler", 3000, 512),
-    ("en_skeleton", 4200, 1024), ("en_", 3600, 1024), ("pr_crypt", 4500, 1024), ("pr_wall", 3600, 1024),
+    ("hero_", 22000, 2048), ("boss_", 16000, 2048), ("ally_", 4500, 1024), ("en_crawler", 3400, 1024),
+    ("en_skeleton", 5200, 1024), ("en_", 4800, 1024), ("pr_crypt", 4500, 1024), ("pr_wall", 3600, 1024),
     ("pr_boat", 4500, 1024), ("pr_ribs", 4500, 1024), ("pr_tree", 3500, 1024), ("pr_arch", 3600, 1024),
     ("pr_statue", 3600, 1024), ("pr_gibbet", 4000, 1024), ("pr_", 2600, 512), ("wp_", 2200, 512),
 ]
@@ -58,16 +59,23 @@ def build(id_, tris, size):
     me.polygons.foreach_set("loop_start", np.arange(0, f.size, 3, dtype=np.int32))
     me.update(calc_edges=True)
     me.shade_smooth()
+    paint = ROOT / f"art/sculpts/{id_}.paint.npz"
+    painted = np.load(paint) if paint.exists() else None
     col = np.ones((len(v), 4), np.float32)
-    col[:, :3] = (z["c"] / 255.0) ** 2.2
+    col[:, :3] = ((painted if painted else z)["c"] / 255.0) ** 2.2
     me.color_attributes.new("col", "FLOAT_COLOR", "POINT").data.foreach_set("color", col.ravel())
+    if painted:
+        orm = np.ones((len(v), 4), np.float32)
+        orm[:, 1], orm[:, 2] = painted["rough"], painted["metal"]
+        me.color_attributes.new("orm", "FLOAT_COLOR", "POINT").data.foreach_set("color", orm.ravel())
     high = bpy.data.objects.new("high", me)
     sc.collection.objects.link(high)
     longest = max(v.max(0) - v.min(0))
     low = bpy.data.objects.new(id_, me.copy())
     low.data.name = id_
     sc.collection.objects.link(low)
-    low.data.color_attributes.remove(low.data.color_attributes[0])
+    while low.data.color_attributes:
+        low.data.color_attributes.remove(low.data.color_attributes[0])
     select(low)
     s = low.modifiers.new("s", "SMOOTH")
     s.factor, s.iterations = 0.5, 3
@@ -92,6 +100,13 @@ def build(id_, tris, size):
     ou = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(attr.outputs[0], em.inputs[0])
     nt.links.new(em.outputs[0], ou.inputs[0])
+    if painted:  # links, stitches and strands exist only in the paint: give them relief
+        bsdf = nt.nodes.new("ShaderNodeBsdfDiffuse")
+        bump = nt.nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = 0.55
+        bump.inputs["Distance"].default_value = longest * 0.004
+        nt.links.new(attr.outputs[0], bump.inputs["Height"])
+        nt.links.new(bump.outputs[0], bsdf.inputs["Normal"])
     high.data.materials.clear()
     high.data.materials.append(hm)
 
@@ -113,6 +128,13 @@ def build(id_, tris, size):
     ray = dict(use_selected_to_active=True, cage_extrusion=longest * 0.012, max_ray_distance=longest * 0.04)
     col, nrm, occ = image("c", size), image("n", size, True), image("o", size, True)
     bake(low, tex, col, type="EMIT", **ray)
+    if painted:
+        attr.layer_name = "orm"
+        mix = image("m", size, True)
+        bake(low, tex, mix, type="EMIT", **ray)
+        attr.layer_name = "col"
+        nt_high = hm.node_tree
+        nt_high.links.new(bsdf.outputs[0], ou.inputs[0])
     bake(low, tex, nrm, type="NORMAL", **ray)
     select(low)
     high.hide_render = True
@@ -121,7 +143,16 @@ def build(id_, tris, size):
 
     c = np.array(col.pixels[:], dtype=np.float32).reshape(-1, 4)
     o = np.array(occ.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :1]
-    c[:, :3] *= 0.3 + 0.7 * np.clip(o * 1.15, 0, 1)
+    o = np.clip(o * 1.15, 0, 1)
+    if painted:  # the paint has its own shading and the renderer uses the occlusion map, so darken less
+        m = np.array(mix.pixels[:], dtype=np.float32).reshape(-1, 4)
+        m[:, 0] = o[:, 0]
+        mix.pixels = m.ravel()
+        mix.update()
+        mix.scale(512, 512)
+        if size > 1024:  # at the distances the game shows, only the colour needs the full size
+            nrm.scale(1024, 1024)
+    c[:, :3] *= (0.55 + 0.45 * o) if painted else (0.3 + 0.7 * o)
     c[:, 3] = 1
     col.pixels = c.ravel()
     col.update()
@@ -138,7 +169,13 @@ def build(id_, tris, size):
     nt.links.new(nm.outputs[0], b.inputs["Normal"])
     b.inputs["Roughness"].default_value = 0.75
     b.inputs["Metallic"].default_value = 0.0
-    for im in (col, nrm):
+    if painted:
+        t3 = nt.nodes.new("ShaderNodeTexImage"); t3.image = mix
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(t3.outputs[0], sep.inputs[0])
+        nt.links.new(sep.outputs["Green"], b.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], b.inputs["Metallic"])
+    for im in (col, nrm, *((mix,) if painted else ())):
         im.pack()
 
     select(low)

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
 const BASE = import.meta.env.BASE_URL;
 export type ClipMeta = Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number; end?: number; swing?: [number, number]; blade?: 'R' | 'L' | 'B'; draw?: [number, number] }>;
@@ -25,14 +26,34 @@ function cutaway(m: THREE.Material) {
   };
 }
 
+/** What shiny surfaces reflect: a cold sky with the moon behind, and the lantern's warmth low in front. One small map, shared by every character. */
+export function nightSky(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const s = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer);
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 vP; void main(){ vec3 d = normalize(vP); float up = d.y * .5 + .5;
+      vec3 c = mix(vec3(.05, .042, .035), vec3(.16, .23, .28), smoothstep(.35, .95, up));
+      c += vec3(2.6, 3.5, 4.2) * smoothstep(.82, .97, dot(d, normalize(vec3(-.45, .75, -.6)))) + vec3(1.0, 1.35, 1.6) * smoothstep(.75, .98, dot(d, normalize(vec3(.8, .45, -.4))));
+      c += vec3(3.4, 1.9, .9) * smoothstep(.78, .98, dot(d, normalize(vec3(.15, .55, .85)))); gl_FragColor = vec4(c, 1.); }` })));
+  const t = pm.fromScene(s, 0.02).texture;
+  pm.dispose();
+  return t;
+}
+/** Lit material for a character: its own maps when it was baked with them, otherwise one flat roughness. */
+export function bodyMaterial(old: THREE.MeshStandardMaterial, env: THREE.Texture | null, flat: THREE.MeshStandardMaterialParameters = {}) {
+  const orm = old.roughnessMap;
+  return new THREE.MeshStandardMaterial({ map: old.map, normalMap: old.normalMap, ...(orm ? { roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 } : { roughness: 0.72, metalness: 0.05, ...flat }), envMap: env, envMapIntensity: 1 });
+}
+
 export class Assets {
+  env: THREE.Texture | null = null;
   models: Record<string, GLTF> = {};
   tex: Record<string, THREE.Texture> = {};
   clips: Record<string, { height: number; clips: ClipMeta }> = {};
   props: Record<string, PropMeta> = {};
 
   async load(onProgress: (f: number) => void) {
-    const gl = new GLTFLoader(), tl = new THREE.TextureLoader();
+    const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new THREE.TextureLoader();
     let done = 0;
     const jobs: Promise<unknown>[] = [];
     const total = () => jobs.length;

@@ -6,7 +6,7 @@ import './ui/style.css';
 import * as THREE from 'three';
 import { CLASS_WEAPON, LEGENDARIES, TWISTS } from './data/items';
 import { classSkills } from './data/skills';
-import { Assets, reveal } from './engine/assets';
+import { Assets, nightSky, reveal } from './engine/assets';
 import { Audio } from './engine/audio';
 import type { Crowd } from './engine/crowd';
 import { COL, Fx, T } from './engine/fx';
@@ -201,6 +201,7 @@ function frame(now: number) {
 async function boot() {
   const bar = title.querySelector('i')!;
   await Promise.all([document.fonts.load('700 78px Cinzel', '0123456789'), assets.load((f) => (bar.style.width = f * 92 + '%')), audio.load().catch((e) => console.warn('audio unavailable', e))]);
+  assets.env = nightSky(view.renderer);
   crowds = makeCrowds(assets);
   for (const k in crowds) view.scene.add(crowds[k].group);
   fx = new Fx(view, assets.tex.vfx, assets.tex.decals);

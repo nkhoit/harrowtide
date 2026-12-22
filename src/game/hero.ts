@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { Assets } from '../engine/assets';
+import { bodyMaterial, type Assets } from '../engine/assets';
 import { WEAPONS, type WeaponType } from '../data/items';
 import { RARITY_COLOR, type ClassId, type Rarity } from './types';
 
@@ -20,6 +20,28 @@ const FULL = /^(dodge|flip|leap|death|dash|spin|kick|slam|meditate)$/;
 const LEGS = /^(thigh|shin|foot)/;
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), v0 = new THREE.Vector3();
 const yawOf = (q: THREE.Quaternion) => { v0.set(0, 0, 1).applyQuaternion(q); return Math.atan2(v0.x, v0.z); };
+/** Each class has a colour of its own, so the player can find the hero at a glance: on the rim, at the feet, and through whatever is in the way. */
+export const AURA: Record<ClassId, [number, number, number]> = { warrior: [1.0, 0.70, 0.30], wizard: [0.25, 0.55, 1.0], monk: [1.0, 0.46, 0.06], hunter: [0.42, 1.0, 0.3], thief: [0.68, 0.34, 1.0] };
+/**
+ * The hero's outline where something covers it. It goes after the scene but before the hero, and only passes where it is behind
+ * what is already drawn; the hero then covers it wherever they can be seen. Taking the brighter of the two keeps limbs from adding up.
+ */
+function veiled(c: [number, number, number]) {
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(...c), depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNv, vPv;').replace('#include <project_vertex>', `#include <project_vertex>
+      vec3 on = normal;
+      #ifdef USE_SKINNING
+        mat4 sk = getBoneMatrix(skinIndex.x) * skinWeight.x + getBoneMatrix(skinIndex.y) * skinWeight.y + getBoneMatrix(skinIndex.z) * skinWeight.z + getBoneMatrix(skinIndex.w) * skinWeight.w;
+        on = mat3(bindMatrixInverse) * mat3(sk) * mat3(bindMatrix) * on;
+      #endif
+      vNv = normalMatrix * on; vPv = -mvPosition.xyz;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNv, vPv;').replace('#include <opaque_fragment>', `float rim = 1. - abs(dot(normalize(vNv), normalize(vPv)));
+      outgoingLight = diffuseColor.rgb * (.13 + .75 * smoothstep(.35, .95, rim));
+      #include <opaque_fragment>`);
+  };
+  return m;
+}
 /** Eases to a limit instead of stopping dead at it. */
 const soft = (a: number, lim: number) => lim * Math.tanh(a / lim);
 
@@ -46,30 +68,35 @@ export class Hero {
   private weapons: THREE.Object3D[] = [];
   private weaponLen = 1;
   private mats: THREE.MeshStandardMaterial[] = [];
+  private veil: THREE.Material | null = null;
   flash = 0;
   ghost = 0;
 
   constructor(private assets: Assets, public cls: ClassId, tint?: number) {
     const id = 'hero_' + cls, src = assets.models[id], meta = assets.clips[id].clips;
-    const body = clone(src.scene);
+    const body = clone(src.scene), hero = tint === undefined, aura = AURA[cls], covered: THREE.SkinnedMesh[] = [];
     this.root.add(body);
+    if (hero) this.veil = veiled(aura);
     body.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
       if (m.isSkinnedMesh) {
         m.castShadow = m.receiveShadow = true;
         m.frustumCulled = false;
         const old = m.material as THREE.MeshStandardMaterial;
-        const mat = new THREE.MeshStandardMaterial({ map: old.map, normalMap: old.normalMap, roughness: 0.68, metalness: 0.1, emissive: 0x000000 });
+        const mat = bodyMaterial(old, assets.env);
         if (tint !== undefined) Object.assign(mat, { transparent: true, opacity: 0.55, emissive: new THREE.Color(tint), emissiveIntensity: 0.9, map: null, color: new THREE.Color(0x111111), depthWrite: false });
         mat.onBeforeCompile = (s) => {
           s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-            totalEmissiveRadiance += (diffuseColor.rgb * 1.5 + .012) * vec3(.75, .9, 1.) * pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.5);`);
+            float edge = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.2);
+            totalEmissiveRadiance += diffuseColor.rgb * .12 + (diffuseColor.rgb * 1.6 + .05) * edge * vec3(${aura.map((v) => (0.35 + v * 1.5).toFixed(3)).join(', ')});`);
         };
         m.material = mat;
         this.mats.push(mat);
+        if (hero) { m.renderOrder = 2; covered.push(m); }
       }
       if ((o as THREE.Bone).isBone) { this.bones[o.name] = o; this.order.push(o); }
     });
+    for (const m of covered) { const s = new THREE.SkinnedMesh(m.geometry, this.veil!); s.bind(m.skeleton, m.bindMatrix); s.frustumCulled = false; s.renderOrder = 1; m.parent!.add(s); s.position.copy(m.position); s.quaternion.copy(m.quaternion); s.scale.copy(m.scale); }
     const n = this.order.length * 4 + 3, index = new Map(this.order.map((o, i) => [o.name, i]));
     this.iHips = index.get('hips')! * 4; this.iSpine = index.get('spine')! * 4;
     this.order.forEach((o, i) => { if (/^thigh/.test(o.name)) this.legs.push(i * 4); });
@@ -113,6 +140,7 @@ export class Hero {
       if (glow) { m.emissive = new THREE.Color(RARITY_COLOR[rarity]); m.emissiveMap = m.map; m.emissiveIntensity = glow; }
       w.material = m;
       w.scale.setScalar(1.12);
+      if (this.veil) { w.renderOrder = 2; const s = new THREE.Mesh(w.geometry, this.veil); s.renderOrder = 1; w.add(s); }
       this.bones['weapon_' + side].add(w);
       this.weapons.push(w);
     }

@@ -15,11 +15,8 @@ BONES = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "Head"] + [f"{
          ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball")]
 FPS = 30
 # Only what clips.py uses is kept in the repository.
-KEEP = """Sword_Regular_A Sword_Regular_A_Rec Sword_Regular_B Sword_Regular_B_Rec Sword_Regular_C Sword_Heavy_Combo Sword_Dash Sword_Attack Sword_Idle
-Sword_Block TreeChopping_Loop Punch_Jab Punch_Cross Melee_Hook Melee_Hook_Rec OverhandThrow Roll Jog_Fwd_Loop Sprint_Loop Walk_Loop Walk_Formal_Loop
-Idle_Loop Idle_Torch_Loop Idle_Lantern_Loop Idle_Shield_Loop Idle_Shield_Break Shield_OneShot Shield_Dash Death01 Hit_Chest Hit_Head Hit_Knockback LayToIdle
-Spell_Simple_Enter Spell_Simple_Idle_Loop Spell_Simple_Shoot Spell_Simple_Exit NinjaJump_Start NinjaJump_Idle_Loop NinjaJump_Land Jump_Start Jump_Land
-Zombie_Idle_Loop Zombie_Scratch Zombie_Walk_Fwd_Loop Crouch_Fwd_Loop Slide_Start Pistol_Aim_Neutral Push_Loop Walk_Carry_Loop""".split()
+KEEP = """Sword_Regular_A Sword_Regular_B Sword_Heavy_Combo Sword_Attack Sword_Idle OverhandThrow Roll
+Jog_Fwd_Loop Sprint_Loop Walk_Loop Death01 Hit_Knockback Zombie_Scratch Zombie_Walk_Fwd_Loop""".split()
 
 
 def qmul(a, b):

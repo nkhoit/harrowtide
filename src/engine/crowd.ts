@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { bodyMaterial } from './assets';
 
 export interface ClipInfo { row: number; frames: number; dur: number; loop: boolean; hit: number; speed: number }
 const RATE = 45; // baked poses per second
@@ -19,7 +20,7 @@ export class Crowd {
   private frost: THREE.InstancedBufferAttribute;
   private m: Float32Array;
 
-  constructor(gltf: GLTF, meta: Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>, capacity: number, look: Partial<THREE.MeshStandardMaterialParameters> = {}) {
+  constructor(gltf: GLTF, meta: Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>, capacity: number, env: THREE.Texture | null, look: Partial<THREE.MeshStandardMaterialParameters> = {}) {
     this.capacity = capacity;
     // A body and the weapon it carries are separate meshes on one skeleton.
     const skins: THREE.SkinnedMesh[] = [];
@@ -78,11 +79,13 @@ export class Crowd {
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <map_fragment>', `#include <map_fragment>
           ${dissolve}
+          // Darker and colder than the hero, so the one warm, lit figure is the player.
           float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+          diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, .82) * vec3(.45, .52, .56); lum *= .52;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.35, .62, .85) * (.35 + lum * 1.6), vState.y);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
           float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 3.);
-          totalEmissiveRadiance += vTint.rgb * (.16 + rim * 1.7) + (diffuseColor.rgb * 1.3 + .015) * vec3(.7, .95, 1.1) * rim * .8 + vec3(.2, .5, .8) * rim * vState.y;
+          totalEmissiveRadiance += vTint.rgb * (.16 + rim * 1.7) + (diffuseColor.rgb * 1.1 + .01) * vec3(.6, .95, 1.15) * rim * .7 + vec3(.2, .5, .8) * rim * vState.y;
           if (vTint.a > 0.) totalEmissiveRadiance += vTint.rgb * 6. * smoothstep(vTint.a + .12, vTint.a, dn);
           totalEmissiveRadiance += vec3(1., .9, .8) * vState.x * (.3 + lum * 1.25);`);
     };
@@ -95,7 +98,9 @@ export class Crowd {
       g.setAttribute('iAnim', this.anim);
       g.setAttribute('iTint', this.tint);
       g.setAttribute('iFrost', this.frost);
-      const mat = new THREE.MeshStandardMaterial({ map: old.map, normalMap: old.normalMap, roughness: 0.72, metalness: 0.05, ...look });
+      const mat = bodyMaterial(old, env, look);
+      if (look.transparent) Object.assign(mat, { transparent: true, opacity: look.opacity });
+      mat.envMapIntensity = 0.45;
       if (mat.map) mat.map.anisotropy = 4;
       mat.onBeforeCompile = (sh) => patch(sh as never, true);
       mat.customProgramCacheKey = () => 'crowd';

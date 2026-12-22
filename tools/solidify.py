@@ -1,6 +1,6 @@
 """Fill hollow TRELLIS sculpts into watertight solids for retopology.
 
-python tools/solidify.py [--only id,id] [--force]     needs: numpy scipy scikit-image trimesh
+uv run --with numpy,scipy,scikit-image,trimesh,pillow python tools/solidify.py [--only id,id] [--force]
 art/sculpts/<id>.glb -> art/sculpts/<id>.solid.npz (verts, faces, sRGB colours in glTF Y-up space)
 """
 import argparse, json, struct, time
@@ -30,6 +30,31 @@ def read_glb(path):
 
     pr = j["meshes"][0]["primitives"][0]
     return acc(pr["attributes"]["POSITION"]), acc(pr["indices"]).reshape(-1, 3).astype(np.int64), acc(pr["attributes"]["COLOR_0"])[:, :3]
+
+
+def enclosed(occ, need=20):
+    """Cells from which at least `need` of the 26 directions run into the shell. Finds the inside even when the shell has holes."""
+    c = occ[: occ.shape[0] // 2 * 2, : occ.shape[1] // 2 * 2, : occ.shape[2] // 2 * 2]
+    c = c.reshape(c.shape[0] // 2, 2, c.shape[1] // 2, 2, c.shape[2] // 2, 2).any((1, 3, 5))
+    hits = np.zeros(c.shape, np.int8)
+    for d in np.ndindex(3, 3, 3):
+        d = np.array(d) - 1
+        if not d.any():
+            continue
+        h, step = c.copy(), 1
+        while step < max(c.shape):
+            to = tuple(slice(max(0, k * step), n + min(0, k * step)) if abs(k * step) < n else slice(0, 0) for k, n in zip(d, c.shape))
+            fr = tuple(slice(max(0, -k * step), n + min(0, -k * step)) if abs(k * step) < n else slice(0, 0) for k, n in zip(d, c.shape))
+            g = h.copy()
+            g[to] |= h[fr]
+            h, step = g, step * 2
+        hits += h
+    inside = nd.binary_opening((hits >= need) & ~c, iterations=1) | c
+    inside = nd.binary_opening(inside, iterations=1)
+    out = np.zeros(occ.shape, bool)
+    up = inside.repeat(2, 0).repeat(2, 1).repeat(2, 2)
+    out[: up.shape[0], : up.shape[1], : up.shape[2]] = up
+    return nd.binary_erosion(out, iterations=2)
 
 
 ROOT = Path(__file__).resolve().parent.parent / "art/sculpts"
@@ -69,6 +94,9 @@ for f in sorted(ROOT.glob("*.glb")):
     # Fill what the seal encloses, then give back the crevices the closing bridged on the outside.
     inner = nd.binary_erosion(solid, iterations=3)
     solid = occ | inner
+    if not f.stem.startswith(("pr_", "wp_")):
+        for _ in range(2):
+            solid = nd.binary_fill_holes(solid | enclosed(solid))
     solid = nd.binary_closing(solid, iterations=1)
     lab, n = nd.label(solid)
     size = np.bincount(lab.ravel())

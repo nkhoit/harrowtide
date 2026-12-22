@@ -15,6 +15,7 @@ export class Enemy {
   t = 0; clip!: ClipInfo; ct = 0; crate = 1; prev = 0; blend = 0;
   struck = false; cd = 0;
   flash = 0; squash = 0; pitch = 0; roll = 0; // recoil springs
+  hurtT = 9; hurtK = 0; // time since the last blow that made it buckle, and how badly
   bleed = 0; bleedT = 0; ignite = 0; igniteT = 0; poison = 0; poisonT = 0; chill = 0; shock = 0; shockT = 0; freeze = 0; stun = 0;
   mark = 0; markT = 0; rupture = 0; ruptureX = 0; dotAcc = 0; dotT = 0;
   elite: EliteMod | null = null; boss = false;
@@ -164,6 +165,7 @@ export class Horde {
     e.t -= dt; e.cd -= dt;
     e.blend = Math.max(0, e.blend - dt * 9);
     e.flash = Math.max(0, e.flash - dt * 8.5);
+    if (e.freeze <= 0) e.hurtT += dt * (e.stun > 0 ? 0.25 : 1);
     e.squash += -e.squash * Math.min(1, dt * 14); e.pitch += -e.pitch * Math.min(1, dt * 9); e.roll += -e.roll * Math.min(1, dt * 9);
     if (g.tickAilments(e, dt)) return;
 
@@ -266,8 +268,10 @@ export class Horde {
         if (e.markT > 0) { r += 0.5; gr += 0.27; }
         if (e.rupture > 0) { r += 0.55; gr += 0.33; }
       } else if (e.dissolve > 0) { [r, gr, b] = e.deathElem === 'fire' ? [1.4, 0.4, 0.05] : e.deathElem === 'cold' ? [0.2, 0.6, 1.2] : e.deathElem === 'lightning' ? [0.6, 0.5, 1.5] : e.deathElem === 'poison' ? [0.3, 0.9, 0.1] : [0.06, 0.1, 0.1]; }
+      // Buckling borrows the slot that blends out of the previous clip, so walking and striking carry on beneath it.
+      const h = e.crowd.clips.hit, w = e.alive && h && e.hurtT < h.dur ? e.hurtK * (1 - e.hurtT / h.dur) : 0, prev = w > e.blend ? e.crowd.rowOf(h, e.hurtT) : e.prev;
       const rise = e.def.ghost && e.alive ? Math.sin(tm * 2 + e.id) * 0.08 : 0;
-      e.crowd.push(e.x, e.y + rise, e.z, e.yaw, e.scale, e.squash, e.pitch, e.roll, row, e.prev, e.blend, e.flash, r * flick, gr * flick, b * flick, Math.min(0.999, e.dissolve), e.freeze > 0 ? 1 : e.chill > 0 ? 0.4 : 0);
+      e.crowd.push(e.x, e.y + rise, e.z, e.yaw, e.scale, e.squash, e.pitch, e.roll, row, prev, Math.max(w, e.blend), e.flash, r * flick, gr * flick, b * flick, Math.min(0.999, e.dissolve), e.freeze > 0 ? 1 : e.chill > 0 ? 0.4 : 0);
     }
     g.arms.drawAllies();
     for (const c of seen) c.end();

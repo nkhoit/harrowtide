@@ -79,14 +79,32 @@ python tools/pack_art.py                                # icons, UI, textures an
 
 ```
 python tools/gen_meshes.py                                  # art/concepts -> art/sculpts
-python tools/solidify.py                                    # fills hollow sculpts, transfers colour
+uv run --with numpy,scipy,scikit-image,trimesh,pillow python tools/solidify.py     # fills hollow sculpts, transfers colour
+uv run --with numpy,scipy,opencv-python,pillow python tools/repaint.py             # paints characters from their concept art
 blender -b --python tools/blender/lowpoly.py                # retopology and baking -> art/meshes
 blender -b --python tools/blender/props.py                  # scale, origin, collision size -> public/models
 blender -b --python tools/blender/character.py              # rig, skin, animate -> public/models
-blender -b --python tools/blender/preview.py -- out.png public/models/hero_monk.glb --anim run_one:0.2,kick:0.45
+node tools/compress.mjs                                     # meshopt, smaller vertex formats; always last
 ```
 
-`gen_meshes.py` needs a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the MIT-licensed [TRELLIS.2](https://huggingface.co/Comfy-Org/TRELLIS.2) and [BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet) weights and about 16 GB of VRAM. The dense sculpts are too large to commit, so `lowpoly.py` needs the first two steps run again. `props.py` and `character.py` start from the committed `art/meshes`, so rigs, animations and props can be rebuilt with Blender 5.1 alone. Every animation is a function in `tools/blender/clips.py`; skeleton proportions and per-enemy clips are in `art/characters.json`.
+`gen_meshes.py` needs a [ComfyUI](https://github.com/comfyanonymous/ComfyUI) with the MIT-licensed [TRELLIS.2](https://huggingface.co/Comfy-Org/TRELLIS.2) and [BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet) weights and about 16 GB of VRAM. The dense sculpts are too large to commit, so `lowpoly.py` needs the first three steps run again. `props.py` and `character.py` start from the committed `art/meshes`, so rigs, animations and props can be rebuilt with Blender 5.1 and Node alone.
+
+Characters have four extra images beside the concept, made by `gen_images.py` from the `views` in the manifest: the rear view, and a map of each view that marks what is metal, leather, cloth, skin, fur or bone. `repaint.py` projects them onto the sculpt, which gives sharp colour and lets steel shine while fur does not. Triangle and texture budgets are at the top of `lowpoly.py`.
+
+**Animation.** Every clip is a function in `tools/blender/clips.py`. Most start from a motion library, retimed, with the feet, hips or weapon hand adjusted on top; moves the library lacks are keyed by hand. `art/characters.json` holds skeleton proportions and each enemy's clips.
+
+- `art/motion/library.npz` holds only the library clips in use. To add one, download the packs listed in [THIRD_PARTY.md](THIRD_PARTY.md), add its name to `KEEP` in `tools/motion.py`, and run `python tools/motion.py <folder>`.
+- An attack records when the blow lands, when the blade is cutting and when the next attack may start. The game speeds the clip up or down to fit attack speed. The streak follows the blade, and enemies are hit as it reaches them.
+- On the move, a hero's legs keep running while the hips and torso perform the attack. That layering, and the blending between moves, is in `src/game/hero.ts`.
+
+To judge a change, film it at the game camera. Blender cannot open compressed models, so run `preview.py` before `compress.mjs`.
+
+```
+node tools/animtest.mjs --class warrior --move "1,0.2" --aim "1,0.5" --out shots/run     # attack while running, frame by frame
+node tools/animtest.mjs --class monk --use tempest --foes 12 --video --out shots/kick    # a skill into a crowd, with an mp4
+node tools/animtest.mjs --enemy knight --use attack --out shots/knight                   # walk, attack, hit or death
+blender -b --python tools/blender/preview.py -- out.png public/models/hero_monk.glb --anim run_one:0.2,kick:0.45
+```
 
 **Music.** `python tools/gen_audio.py` synthesises the four music stems. Needs NumPy, SciPy and ffmpeg.
 
@@ -115,4 +133,4 @@ node tools/fxsheet.mjs fx.png                                         # effects 
 
 ## Credits
 
-Fonts: [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), both SIL Open Font License. All other art, models, animation and audio were generated for this project by the scripts above.
+Fonts: [Cinzel](https://github.com/NDISCOVER/Cinzel) and [Alegreya Sans](https://github.com/huertatipografica/Alegreya-Sans), both SIL Open Font License. Animation builds on the Universal Animation Library by [Quaternius](https://quaternius.com), CC0. Sources and licences are in [THIRD_PARTY.md](THIRD_PARTY.md). All other art, models and audio were generated for this project by the scripts above.

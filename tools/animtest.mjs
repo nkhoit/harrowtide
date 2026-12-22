@@ -51,15 +51,16 @@ await page.evaluate((o) => {
     take: (k) => k === 'dodge' && roll && on && !(roll = false),
   };
   if (o.enemy) {
-    g.p.hero.root.visible = false; g.p.x = g.p.z = 0;
+    g.p.hero.root.visible = false; g.p.x = g.p.z = 0; g.p.y = 1; // off the ground, so the hero's glow stays away
     const e = (window.foe = g.horde.spawn(o.enemy, 0, 0)); e.max = e.hp = 1e9; e.yaw = Math.atan2(ax, az); e.st = 'move'; e.play('walk'); e.blend = 0;
-    g.horde.think = (q, dt) => { q.blend = Math.max(0, q.blend - dt * 9); q.flash = Math.max(0, q.flash - dt * 8.5); q.squash -= q.squash * Math.min(1, dt * 14); q.pitch -= q.pitch * Math.min(1, dt * 9); q.roll -= q.roll * Math.min(1, dt * 9); if (g.horde.react) g.horde.react(q, dt); q.ct += dt * q.crate; if (o.use === 'walk') { const v = q.clip.speed * q.scale * q.crate; q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; g.p.x = q.x; g.p.z = q.z; } if (q.st === 'attack' && q.ct >= q.clip.dur) { q.st = 'move'; q.play('walk'); q.crate = 0.35; } };
+    g.horde.think = (q, dt) => { q.blend = Math.max(0, q.blend - dt * 9); q.flash = Math.max(0, q.flash - dt * 8.5); q.hurtT += dt; q.squash -= q.squash * Math.min(1, dt * 14); q.pitch -= q.pitch * Math.min(1, dt * 9); q.roll -= q.roll * Math.min(1, dt * 9); q.ct += dt * q.crate; if (o.use === 'walk') { const v = q.clip.speed * q.scale * q.crate; q.x += Math.sin(q.yaw) * v * dt; q.z += Math.cos(q.yaw) * v * dt; g.p.x = q.x; g.p.z = q.z; } if (q.st === 'attack' && q.ct >= q.clip.dur) { q.st = 'move'; q.play('walk'); q.crate = 0.35; } };
   }
   for (let i = 0; i < o.foes; i++) { const a = Math.atan2(ax, az) + (i / Math.max(1, o.foes - 1) - 0.5) * 2.4, d = 1.9 + (i % 3) * 0.7, M = Math.hypot(...o.move), k = 3 + i * 0.55, s = ((i * 7) % 5 - 2) * 0.45, e = M ? g.horde.spawn(o.foe, (o.move[0] * k - o.move[1] * s) / M, (o.move[1] * k + o.move[0] * s) / M) : g.horde.spawn(o.foe, Math.sin(a) * d, Math.cos(a) * d); if (e && o.hp) e.max = e.hp = o.hp; }
   g.p.hp = g.p.max = 1e6; g.hurtPlayer = () => {};
   const cv = (window.cv = document.createElement('canvas')), cx = cv.getContext('2d');
   window.film = (w, h, press) => {
     on = press; g.step(1 / 60);
+    if (o.enemy) { g.p.x = window.foe.x; g.p.z = window.foe.z; g.view.focus.set(g.p.x, 0, g.p.z); g.view.update(0, g.p.x, g.p.z); g.p.hero.root.position.set(g.p.x, 0, g.p.z); }
     if (g.phase === 'choose') { g.phase = 'play'; g.pending = 0; document.querySelectorAll('.offers, #offers').forEach((q) => q.remove()); }
     view.render();
     const src = document.getElementById('view'), k = src.width / 1920, v = g.p.hero.root.position.clone(); v.y += 0.9; v.project(view.camera);

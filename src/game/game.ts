@@ -180,6 +180,7 @@ export class Game {
     if (!e.boss) { e.vx += dx * k; e.vz += dz * k; const v = Math.hypot(e.vx, e.vz); if (v > 24) { e.vx *= 24 / v; e.vz *= 24 / v; } }
     const rel = Math.atan2(dx, dz) - e.yaw, tilt = Math.min(0.55, (0.12 + weight * 0.4) / Math.sqrt(m));
     e.pitch += Math.cos(rel) * tilt; e.roll -= Math.sin(rel) * tilt; e.squash = Math.min(0.3, e.squash + (0.08 + weight * 0.16) / m);
+    if (!o.quiet) { const b = Math.min(0.92, (0.5 + weight * 0.8) / Math.pow(e.def.mass, 0.3)) * (e.st === 'attack' ? 0.6 : 1); if (b > e.hurtK * (1 - e.hurtT / 0.34)) { e.hurtK = b; e.hurtT = 0; } }
     // Under constant fire a full flash every hit would leave the enemy solid white.
     const fl = e.boss ? 0.4 : 1; if (o.quiet) e.flash = Math.max(e.flash, 0.25 * fl); else if (e.flash < 0.35 * fl) e.flash = fl;
     const y = e.def.h * e.scale;
@@ -341,7 +342,8 @@ export class Game {
       const v = (4.5 + power * 7) / Math.pow(e.def.mass, 0.35);
       if (dx || dz) e.yaw = Math.atan2(-dx, -dz) + (R() - 0.5) * 0.7;
       e.vx = dx * v; e.vz = dz * v; e.vy = e.boss ? 0 : Math.min(7, 1.6 + power * 4.5); e.spin = (R() - 0.5) * (4 + power * 7);
-      e.play('death', (e.crowd.clips.death?.dur ?? 1) * (e.boss ? 1 : 0.62 - Math.min(0.2, power * 0.12)));
+      const fall = power > 0.4 && e.crowd.clips.fling ? 'fling' : 'death'; // a heavy blow takes it off its feet
+      e.play(fall, (e.crowd.clips[fall]?.dur ?? 1) * (e.boss ? 1 : 0.62 - Math.min(0.2, power * 0.12)));
       e.pitch = e.roll = e.squash = 0;
       if (e.def.mat === 'flesh') { this.fx.blood(x, y, z, dir, gore); if (R() < 0.75) this.fx.splat(x + dx * 1.2, z + dz * 1.2, 1.3 + gore, dir || 0.01); } else if (!e.def.ghost) this.fx.gib(x, y, z, dir, power * 0.6, 2, e.def.mat);
       if (e.def.ghost) { this.fx.burst(x, 1.2, z, { n: 12, tile: [T.SMOKE1, T.SMOKE3], col: [0.35, 0.6, 0.7], a: 0.7, up: [1, 3], speed: [0.5, 2.5], size: [0.7, 1.4], life: [0.5, 1], grow: 1.6 }); e.dissolve = 0.05; }
@@ -446,7 +448,7 @@ export class Game {
 export function makeCrowds(a: Assets): Record<string, Crowd> {
   const caps: Record<string, number> = { en_shambler: 260, en_skeleton: 220, en_crawler: 220, en_ghoul: 180, en_hound: 140, en_cultist: 80, en_bloater: 60, en_wraith: 90, en_knight: 80, en_brute: 44, ally_wolf: 16, boss_warden: 3, boss_brine: 3, boss_king: 3 };
   const out: Record<string, Crowd> = {};
-  for (const id in caps) out[id] = new Crowd(a.models[id], a.clips[id].clips, caps[id], id === 'en_wraith' ? { transparent: true, opacity: 0.82 } : id === 'en_knight' || id === 'boss_king' ? { metalness: 0.35, roughness: 0.55 } : {});
+  for (const id in caps) out[id] = new Crowd(a.models[id], a.clips[id].clips, caps[id], a.env, id === 'en_wraith' ? { transparent: true, opacity: 0.82 } : id === 'en_knight' || id === 'boss_king' ? { metalness: 0.35, roughness: 0.55 } : {});
   return out;
 }
 export { CLASS_INFO, SKILL, classSkills, RELIC, WEAPONS };
