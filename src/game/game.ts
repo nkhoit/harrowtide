@@ -115,12 +115,12 @@ export class Game {
   refund(sec: number, except?: string, only?: string) { for (const id in this.p.cool) if (id !== except && (!only || id === only)) this.p.cool[id].t = Math.max(0, this.p.cool[id].t - sec); }
 
   // ---------------------------------------------------------------- frame
-  /** Freeze the world for a moment. A budget keeps rapid hits from turning into a slideshow. */
-  stop(t: number) { const k = Math.min(t, this.stopBudget); if (k > this.stopT) { this.stopBudget -= k - this.stopT; this.stopT = k; } }
+  /** Freeze the world for a moment. A budget caps the total near a tenth of real time, and light hits may not spend what heavy ones need. */
+  stop(t: number) { if (t < 0.035 && this.stopBudget < 0.075) return; const k = Math.min(t, this.stopBudget); if (k > this.stopT) { this.stopBudget -= k - this.stopT; this.stopT = k; } }
   slowmo(t: number, k: number) { this.slowT = t; this.slowK = k; }
 
   update(real: number) {
-    this.stopBudget = Math.min(0.11, this.stopBudget + real * 0.3);
+    this.stopBudget = Math.min(0.11, this.stopBudget + real * 0.11);
     let dt = real;
     if (this.stopT > 0) { this.stopT -= real; dt *= 0.05; }
     if (this.slowT > 0) { this.slowT -= real; dt *= this.slowK; }
@@ -174,7 +174,8 @@ export class Game {
     if (!e.boss) { e.vx += dx * k; e.vz += dz * k; const v = Math.hypot(e.vx, e.vz); if (v > 24) { e.vx *= 24 / v; e.vz *= 24 / v; } }
     const rel = Math.atan2(dx, dz) - e.yaw, tilt = Math.min(0.55, (0.12 + weight * 0.4) / Math.sqrt(m));
     e.pitch += Math.cos(rel) * tilt; e.roll -= Math.sin(rel) * tilt; e.squash = Math.min(0.3, e.squash + (0.08 + weight * 0.16) / m);
-    e.flash = o.quiet ? Math.max(e.flash, 0.35) : 1;
+    // Under constant fire a full flash every hit would leave the enemy solid white.
+    const fl = e.boss ? 0.4 : 1; if (o.quiet) e.flash = Math.max(e.flash, 0.25 * fl); else if (e.flash < 0.35 * fl) e.flash = fl;
     const y = e.def.h * e.scale;
     if (!o.quiet) {
       if (e.freeze > 0 || h.elem === 'cold') this.fx.burst(e.x, y, e.z, { n: 3 + weight * 5, tile: [T.SHARD, T.CHIP], col: [0.7, 1.5, 2.3], dir: Math.atan2(dx, dz), cone: 0.8, speed: [3, 9], up: [1, 4], size: [0.12, 0.3], life: [0.25, 0.5], grav: 14 });
@@ -188,7 +189,7 @@ export class Game {
     if (!o.quiet || R() < 0.35) this.fx.number(e.x, y + 0.6 * e.scale, e.z, amount, res.crit, res.crit ? [1, 0.82, 0.25] : NUM[h.elem]);
 
     if (s.leech) this.heal(Math.min(this.p.max * 0.02, (amount * s.leech) / 100));
-    if (this.relics.nail && !o.quiet && ++this.nail >= 14) { this.nail = 0; const x = e.x, z = e.z; this.arms.after(0.05, () => { this.fx.bolt(x + 1, 11, z - 1, x, 0.1, z, COL.lightning, 0.34, 0.28); this.fx.ring(x, z, 0.2, 2.3, COL.lightning, 0.3); this.fx.decal(D.SCORCH, x, z, 2.4, [0.01, 0.01, 0.015], 0.8, 8); this.sfx('thunder', 0.45, 1.2, x); this.blast(x, z, 2.1, { mult: 1.7 * this.relics.nail, elem: 'lightning', tags: ['area', 'lightning'], ailment: { shock: 50 } }, { knock: 4, weight: 0.3 }); }); }
+    if (this.relics.nail && !o.quiet && ++this.nail >= 14) { this.nail = 0; const x = e.x, z = e.z; this.arms.after(0.05, () => { this.fx.bolt(x + 0.8, 6.5, z - 0.8, x, 0.1, z, COL.lightning, 0.15, 0.24); this.fx.ring(x, z, 0.2, 2.3, COL.lightning, 0.3); this.fx.decal(D.SCORCH, x, z, 2.4, [0.01, 0.01, 0.015], 0.8, 8); this.sfx('thunder', 0.45, 1.2, x); this.blast(x, z, 2.1, { mult: 1.7 * this.relics.nail, elem: 'lightning', tags: ['area', 'lightning'], ailment: { shock: 50 } }, { knock: 4, weight: 0.3 }); }); }
     this.wound(e, amount, h.elem, dx, dz, o.lift ?? 0, weight);
     o.post?.(e);
   }
@@ -242,9 +243,9 @@ export class Game {
     b.shapes.forEach((s, i) => {
       const a = this.p.aim + (b.n === 1 ? 0 : (i / (b.n - 1) - 0.5) * Math.min(1.3, b.n * 0.28));
       s.mesh.position.set(this.p.x + Math.sin(this.p.aim) * 0.9, 0.2, this.p.z + Math.cos(this.p.aim) * 0.9); s.mesh.rotation.y = a;
-      (s.u.uA.value as THREE.Vector4).set(12.5, b.w * 1.9, 1.05, 0);
+      (s.u.uA.value as THREE.Vector4).set(12.5, b.w * 1.5, 1.05, 0);
     });
-    this.fx.sprite(this.p.x + Math.sin(this.p.aim), 1.25, this.p.z + Math.cos(this.p.aim), 1.7 + R() * 0.4, T.SOFT, COL.violet, 0.9);
+    this.fx.sprite(this.p.x + Math.sin(this.p.aim), 1.25, this.p.z + Math.cos(this.p.aim), 1.3 + R() * 0.3, T.SOFT, COL.violet, 0.5);
   }
 
   // ---------------------------------------------------------------- ailments

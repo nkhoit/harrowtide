@@ -18,7 +18,7 @@ const GRADE = {
     vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0., 1.); }
     void main(){
       vec2 d = vUv - .5; float r2 = dot(d, d);
-      float ca = (.0012 + uPunch * .012) * (r2 * 4.);
+      float ca = (.0008 + uPunch * .005) * (r2 * 4.);
       vec3 c = vec3(texture2D(tDiffuse, vUv - d * ca).r, texture2D(tDiffuse, vUv).g, texture2D(tDiffuse, vUv + d * ca).b);
       float pk = max(c.r, max(c.g, c.b)) * 1.12 + 1e-4; c = mix(aces(c * 1.12), c * 1.12 / pk * aces(vec3(pk)).r, .62);
       float l = dot(c, vec3(.299, .587, .114));

@@ -9,7 +9,8 @@ const RATE = 45; // baked poses per second
  * texture at load; each instance only carries two row numbers and a blend weight.
  */
 export class Crowd {
-  mesh: THREE.InstancedMesh;
+  group = new THREE.Group();
+  private parts: THREE.InstancedMesh[] = [];
   clips: Record<string, ClipInfo> = {};
   capacity: number;
   count = 0;
@@ -20,8 +21,10 @@ export class Crowd {
 
   constructor(gltf: GLTF, meta: Record<string, { dur: number; loop?: boolean; hit?: number; speed?: number }>, capacity: number, look: Partial<THREE.MeshStandardMaterialParameters> = {}) {
     this.capacity = capacity;
-    let src!: THREE.SkinnedMesh;
-    gltf.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) src = o as THREE.SkinnedMesh; });
+    // A body and the weapon it carries are separate meshes on one skeleton.
+    const skins: THREE.SkinnedMesh[] = [];
+    gltf.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skins.push(o as THREE.SkinnedMesh); });
+    const src = skins[0];
     const bones = src.skeleton.bones.length;
     const mixer = new THREE.AnimationMixer(gltf.scene);
     const rows: Float32Array[] = [];
@@ -49,22 +52,10 @@ export class Crowd {
     const tex = new THREE.DataTexture(data, bones * 3, rows.length, THREE.RGBAFormat, THREE.FloatType);
     tex.needsUpdate = true;
 
-    const g = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, src.geometry.getAttribute(k));
-    g.setAttribute('aJoint', src.geometry.getAttribute('skinIndex'));
-    g.setAttribute('aWeight', src.geometry.getAttribute('skinWeight'));
-    g.setIndex(src.geometry.getIndex());
     this.anim = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.tint = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.frost = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1);
     for (const a of [this.anim, this.tint, this.frost]) a.setUsage(THREE.DynamicDrawUsage);
-    g.setAttribute('iAnim', this.anim);
-    g.setAttribute('iTint', this.tint);
-    g.setAttribute('iFrost', this.frost);
-
-    const old = src.material as THREE.MeshStandardMaterial;
-    const mat = new THREE.MeshStandardMaterial({ map: old.map, normalMap: old.normalMap, roughness: 0.72, metalness: 0.05, ...look });
-    if (mat.map) mat.map.anisotropy = 4;
     const skin = /* glsl */ `
       attribute vec4 aJoint; attribute vec4 aWeight; attribute vec4 iAnim; attribute vec4 iTint; attribute float iFrost;
       uniform highp sampler2D uBones;
@@ -95,18 +86,33 @@ export class Crowd {
           if (vTint.a > 0.) totalEmissiveRadiance += vTint.rgb * 6. * smoothstep(vTint.a + .12, vTint.a, dn);
           totalEmissiveRadiance += vec3(1., .9, .8) * vState.x * (.55 + lum * 1.4);`);
     };
-    mat.onBeforeCompile = (sh) => patch(sh as never, true);
-    mat.customProgramCacheKey = () => 'crowd';
-    this.mesh = new THREE.InstancedMesh(g, mat, capacity);
-    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-    depth.onBeforeCompile = (sh) => patch(sh as never, false);
-    depth.customProgramCacheKey = () => 'crowdDepth';
-    this.mesh.customDepthMaterial = depth;
-    this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = false;
-    this.mesh.count = 0;
-    this.m = this.mesh.instanceMatrix.array as Float32Array;
+    for (const skin_ of skins) {
+      const g = new THREE.BufferGeometry(), from = skin_.geometry, old = skin_.material as THREE.MeshStandardMaterial;
+      for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, from.getAttribute(k));
+      g.setAttribute('aJoint', from.getAttribute('skinIndex'));
+      g.setAttribute('aWeight', from.getAttribute('skinWeight'));
+      g.setIndex(from.getIndex());
+      g.setAttribute('iAnim', this.anim);
+      g.setAttribute('iTint', this.tint);
+      g.setAttribute('iFrost', this.frost);
+      const mat = new THREE.MeshStandardMaterial({ map: old.map, normalMap: old.normalMap, roughness: 0.72, metalness: 0.05, ...look });
+      if (mat.map) mat.map.anisotropy = 4;
+      mat.onBeforeCompile = (sh) => patch(sh as never, true);
+      mat.customProgramCacheKey = () => 'crowd';
+      const mesh = new THREE.InstancedMesh(g, mat, capacity);
+      if (this.parts.length) mesh.instanceMatrix = this.parts[0].instanceMatrix;
+      else mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+      depth.onBeforeCompile = (sh) => patch(sh as never, false);
+      depth.customProgramCacheKey = () => 'crowdDepth';
+      mesh.customDepthMaterial = depth;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      this.parts.push(mesh);
+      this.group.add(mesh);
+    }
+    this.m = this.parts[0].instanceMatrix.array as Float32Array;
   }
 
   begin() { this.count = 0; }
@@ -137,10 +143,9 @@ export class Crowd {
   }
 
   end() {
-    this.mesh.count = this.count;
-    this.mesh.visible = this.count > 0;
+    for (const p of this.parts) { p.count = this.count; p.visible = this.count > 0; }
     if (!this.count) return;
-    for (const [a, n] of [[this.mesh.instanceMatrix, 16], [this.anim, 4], [this.tint, 4], [this.frost, 1]] as const) {
+    for (const [a, n] of [[this.parts[0].instanceMatrix, 16], [this.anim, 4], [this.tint, 4], [this.frost, 1]] as const) {
       a.clearUpdateRanges();
       a.addUpdateRange(0, this.count * n);
       a.needsUpdate = true;

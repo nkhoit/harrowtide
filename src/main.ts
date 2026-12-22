@@ -184,7 +184,7 @@ async function boot() {
   const bar = title.querySelector('i')!;
   await Promise.all([document.fonts.load('700 78px Cinzel', '0123456789'), assets.load((f) => (bar.style.width = f * 92 + '%')), audio.load().catch((e) => console.warn('audio unavailable', e))]);
   crowds = makeCrowds(assets);
-  for (const k in crowds) view.scene.add(crowds[k].mesh);
+  for (const k in crowds) view.scene.add(crowds[k].group);
   fx = new Fx(view, assets.tex.vfx, assets.tex.decals);
   apply();
   // Compile every shader now, behind the title, instead of hitching on the first kill.

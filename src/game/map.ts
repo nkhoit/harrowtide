@@ -28,7 +28,7 @@ const GROUND_FRAG = /* glsl */ `
   vec4 g = mix(mix(mud, gr, wg), st, ws);
   float gH = g.a; gWet = clamp(mk.b * 1.5 - g.a * .9 + .05, 0., 1.);
   float broad = texture2D(uGrassH, wp * .008).b;
-  diffuseColor.rgb = pow(g.rgb, vec3(2.2)) * mix(.75, 1.5, broad) * 1.25 * mix(1., .38, gWet);
+  diffuseColor.rgb = pow(g.rgb, vec3(2.2)) * mix(.75, 1.5, broad) * 1.25 * mix(1., .5, gWet);
   vec2 sl = mix(mix(s0, s1, wg), s2, ws) * (1. - gWet * .85); gN = normalize(vec3(sl.x * 1.5, 1., sl.y * 1.5)); gHt = gH;`;
 
 /** Ground, water, landmarks and scatter for one run, plus the colliders gameplay uses. */
@@ -120,7 +120,7 @@ export class GameMap {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>\n${GROUND_FRAG_PARS}`)
         .replace('#include <map_fragment>', GROUND_FRAG)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(1., .8, gHt * gHt), .34, gWet);')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(1., .8, gHt * gHt), .58, gWet * gWet);')
         .replace('#include <normal_fragment_maps>', `
           normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);`);
     };

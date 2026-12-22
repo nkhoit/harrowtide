@@ -22,7 +22,7 @@ export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries([
   e('brute', 'en_brute', 'Harbour Brute', 210, 2.5, 30, 0.95, 11, 'pound', 2.9, 2.6, 5, 'flesh', 1.8, 36),
   e('warden', 'boss_warden', 'The Gibbet Warden', 7000, 3.0, 48, 1.3, 200, 'boss', 5, 2.2, 60, 'flesh', 2.4, 2),
   e('brine', 'boss_brine', 'Mother Brine', 38000, 2.6, 62, 1.1, 700, 'boss', 9, 2.0, 60, 'flesh', 2.4, 2),
-  e('king', 'boss_king', 'The Harrow King', 210000, 3.2, 85, 1.5, 0, 'boss', 6, 1.8, 90, 'plate', 2.8, 2),
+  e('king', 'boss_king', 'The Harrow King', 260000, 3.2, 85, 1.5, 0, 'boss', 6, 1.8, 90, 'plate', 2.8, 2),
 ].map((d) => [d.id, d]));
 
 export interface EliteMod { id: string; name: string; color: [number, number, number] }

@@ -168,7 +168,7 @@ const FRAG: Record<Kind, string> = {
     float n = texture2D(uNoise, vec2(sw * 1.6 - uT * .9, vU.y * .55 + uSeed)).r;
     float body = step(sw, head) * (1. - tail); float er = smoothstep(tail * .95, tail * .95 + .25, n + .18 * vU.y);
     float edge = smoothstep(.0, .35, vU.y) * smoothstep(1., .86, vU.y); float core = smoothstep(.72, .93, vU.y) * smoothstep(1., .95, vU.y);
-    float k = body * er * edge * smoothstep(0., .08, sw) * smoothstep(1., .9, sw); a = k * (.42 + .6 * vU.y); a *= .5; col = uC * (.55 + n * .7) + vec3(.9) * core * k; a += core * k * .35;`,
+    float k = body * er * edge * smoothstep(0., .08, sw) * smoothstep(1., .9, sw); a = k * (.42 + .6 * vU.y); a *= .5 / (1. + max(0., uA.z - 4.5) * .3); col = uC * (.55 + n * .7) + vec3(.9) * core * k; a += core * k * .35;`,
   ring: `float n = texture2D(uNoise, vec2(vU.x * 6., uT * .5 + uSeed)).r; float e = 1. - abs(vU.y - .5) * 2.; e = clamp(e, 0., 1.); a = (pow(e, 2.2) * .5 + smoothstep(.8, 1., e) * .35) * (1. - uT) * (1. - .75 * smoothstep(n - .1, n + .35, uT * 1.1)); col = uC * (.6 + e * e * .5);`,
   burst: `float f = pow(clamp(1. - abs(dot(normalize(vN), normalize(vV))), 0., 1.), 1.7); float n = texture2D(uNoise, vU * vec2(3., 2.) + uSeed + uT * .25).r; a = (f * .42 + .04) * smoothstep(uT, uT + .3, n + .12) * (1. - uT * uT); col = uC * (.5 + n * .7);`,
   zone: `vec2 q = (vU - .5) * 2.; float r = length(q); float an = atan(q.x, q.y); float n = texture2D(uNoise, vec2(an / 6.28318 * 3., r * .7 - uTime * .16) + uSeed).r; float n2 = texture2D(uNoise, q * .45 + vec2(uTime * .05, -uTime * .07)).r;
@@ -176,7 +176,7 @@ const FRAG: Record<Kind, string> = {
   tele: `float r = uA.w > .5 ? vU.y : length((vU - .5) * 2.); float ed = uA.w > .5 ? max(smoothstep(.9, .99, abs(vU.x - .5) * 2.), smoothstep(.97, .995, vU.y)) : smoothstep(.93, .985, r) * smoothstep(1., .99, r);
     if (uA.w < .5 && r > 1.) discard; float fill = step(r, uT); float lead = smoothstep(.1, 0., abs(r - uT)) * step(r, uT + .02); a = ed * .7 + .1 + fill * .13 + lead * .3; col = uC;`,
   beam: `float x = abs(vU.x - .5) * 2.; float n = texture2D(uNoise, vec2(vU.y * uA.x * .12 - uTime * 2.6, vU.x * .5)).r; float n2 = texture2D(uNoise, vec2(vU.y * uA.x * .3 - uTime * 4.1, vU.x + .3)).r;
-    float w = .55 + n * .45; float g = smoothstep(w, 0., x); a = (g * g * .9 + smoothstep(.22 * w, 0., x) * 1.6) * smoothstep(1., .93, vU.y + n2 * .06) * uIn; col = mix(uC, vec3(2.6), smoothstep(.3, 0., x) * .7) * (.7 + n2 * .7);`,
+    float w = .55 + n * .45; float g = smoothstep(w, 0., x); a = (g * g * .34 + smoothstep(.22 * w, 0., x) * .7) * smoothstep(0., .06, vU.y) * smoothstep(1., .93, vU.y + n2 * .06) * uIn; col = mix(uC, vec3(2.6), smoothstep(.3, 0., x) * .7) * (.7 + n2 * .7);`,
   pillar: `float n = texture2D(uNoise, vec2(vU.x * 2., vU.y * .6 - uTime * .5) + uSeed).r; vec2 nh = normalize(vN.xz), vh = normalize(vV.xz); float f = pow(abs(dot(nh, vh)), 5.); a = (f * .2 + pow(f, 5.) * .16) * pow(1. - vU.y, 1.3) * (.35 + n * .8) * uIn * uA.z; col = uC;`,
 };
 
@@ -393,6 +393,9 @@ export class Fx {
       this.view.scene.add(s.mesh);
       this.shapes.push(s);
     }
+    // Many overlapping effects each give up some brightness, so a screen full of them stays readable.
+    let busy = 0;
+    if (kind !== 'tele') { for (const q of this.shapes) if (q.on && q.kind !== 'tele' && q.d < 900) busy++; const k = 1 / (1 + Math.max(0, busy - 5) * 0.09); c = [c[0] * k, c[1] * k, c[2] * k]; }
     s.on = true; s.t = 0; s.d = d; s.hold = hold; s.follow = undefined;
     s.mesh.visible = true;
     s.mesh.position.set(x, y, z);
