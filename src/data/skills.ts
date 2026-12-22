@@ -79,7 +79,7 @@ export const SKILLS: SkillDef[] = [
     up: [{ t: '+30% damage', d: { m: 0.18 } }, { t: 'Lasts 40% longer', d: { d: 1 } }, { t: 'Shatters at the end', d: { n: 0, x: 15 } }, { t: '+35% damage', d: { m: 0.25 } }, { t: 'Recovers 25% faster', d: { cd: 0.8 } }, { t: '+1 orb', d: { n: 1 } }] },
   { id: 'cinderwall', name: 'Cinderwall', cls: 'wizard', elem: 'fire', tags: ['area', 'spell', 'fire', 'duration'], anim: 'cast_b', time: 0.36, move: 0.5,
     desc: 'Raise a wall of fire across the cursor. Your projectiles passing through burn hotter.', base: p(0.75, 1, 4.5, 6, 30, 7),
-    up: [{ t: '+30% damage', d: { m: 0.22 } }, { t: 'Longer wall', d: { r: 1.8 } }, { t: 'Projectiles gain +30% more damage from it', d: { x: 30 } }, { t: '+2s duration', d: { d: 2 } }, { t: '+40% damage', d: { m: 0.35 } }, { t: 'Becomes a full ring', d: { n: 1 } }] },
+    up: [{ t: '+30% damage', d: { m: 0.22 } }, { t: 'Longer wall', d: { r: 1.8 } }, { t: 'Projectiles gain +30% more damage from it', d: { x: 30 } }, { t: '+2s duration', d: { d: 2 } }, { t: '+40% damage', d: { m: 0.35 } }, { t: 'Also raises a ring of fire around you', d: { n: 1 } }] },
   { id: 'ward', name: 'Storm Ward', cls: 'wizard', elem: 'lightning', tags: ['area', 'spell', 'lightning', 'duration'], anim: '', time: 0, move: 1,
     desc: 'Orbs of lightning circle you, striking what comes near.', base: p(0.75, 3, 3, 9, 20, 12),
     up: [{ t: '+1 orb', d: { n: 1 } }, { t: '+30% damage', d: { m: 0.25 } }, { t: 'Orbs arc lightning at distant enemies', d: { x: 1 } }, { t: '+1 orb', d: { n: 1 } }, { t: '+3s duration', d: { d: 3 } }, { t: '+2 orbs, wider orbit', d: { n: 2, r: 1 } }] },

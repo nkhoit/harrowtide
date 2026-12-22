@@ -196,6 +196,7 @@ export class Fx {
   private nums: { x: number; y: number; z: number; vx: number; vy: number; t: number; d: number; s: number; c: RGB; txt: string; crit: boolean }[] = [];
   private numMesh: THREE.Mesh; private nA: THREE.InstancedBufferAttribute; private nB: THREE.InstancedBufferAttribute; private nC: THREE.InstancedBufferAttribute;
   density = 1;
+  private heat = 0; // recent explosions; chains share brightness instead of adding up to a white screen
 
   constructor(private view: View, atlas: THREE.Texture, decals: THREE.Texture) {
     const sc = view.scene;
@@ -337,14 +338,16 @@ export class Fx {
     this.burst(x, 0.2, z, { n, tile: T.CHIP, col: [0.22, 0.2, 0.17], speed: [1, r * 2], up: [3, 8.5], size: [0.12, 0.34], life: [0.5, 1], grav: 20, drag: 0.6, spin: 14, spread: r * 0.5, add: false, bounce: true });
   }
   explosion(x: number, z: number, r: number, c: RGB, smoke = true) {
-    const k = r / 2.5;
+    const k = r / 2.5, q = 1 / (1 + this.heat * 0.5), hue = c;
+    this.heat += Math.min(2, k);
+    c = [c[0] * q, c[1] * q, c[2] * q];
     this.shape('burst', x, 0.5, z, 0.32, c, [r * 0.3, r * 0.95, 0, 0]);
     this.ring(x, z, r * 0.2, r * 1.2, c, 0.4);
-    this.burst(x, 0.6, z, { n: 11 * k, tile: [T.FLAME2, T.FLAME1, T.FLAME0], col: c, a: 0.62, speed: [r, r * 3.4], up: [0.5, 3.5], size: [0.7 * k, 1.5 * k], grow: 1.5, life: [0.2, 0.48], drag: 4.5, spread: r * 0.2 });
-    this.burst(x, 0.5, z, { n: 14 * k, tile: T.STREAK, col: c, speed: [5, 15 * k], up: [1, 8], size: [0.12, 0.26], life: [0.25, 0.6], grav: 15, stretch: 0.12, bounce: true });
+    this.burst(x, 0.6, z, { n: 11 * k * Math.max(0.3, q), tile: [T.FLAME2, T.FLAME1, T.FLAME0], col: c, a: 0.62, speed: [r, r * 3.4], up: [0.5, 3.5], size: [0.7 * k, 1.5 * k], grow: 1.5, life: [0.2, 0.48], drag: 4.5, spread: r * 0.2 });
+    this.burst(x, 0.5, z, { n: 14 * k * Math.max(0.35, q), tile: T.STREAK, col: hue, speed: [5, 15 * k], up: [1, 8], size: [0.12, 0.26], life: [0.25, 0.6], grav: 15, stretch: 0.12, bounce: true });
     this.burst(x, 0.5, z, { n: 1, tile: T.SOFT, col: c, a: 0.42, size: [r * 2.2, r * 2.4], grow: 1.2, life: [0.12, 0.16], spread: 0 });
     if (smoke) this.burst(x, 0.7, z, { n: 7 * k, tile: [T.SMOKE0, T.SMOKE2], col: COL.smoke, a: 0.5, speed: [0.5, r * 1.3], up: [0.8, 2.4], size: [1 * k, 1.9 * k], grow: 2, life: [0.6, 1.3], drag: 2.5, spread: r * 0.3, add: false });
-    this.view.flash(x, 1.6, z, new THREE.Color(c[0] / 3.5, c[1] / 3.5, c[2] / 3.5).getHex(), 34 * Math.min(2, k), 0.28, 6 + r * 2.4);
+    this.view.flash(x, 1.6, z, new THREE.Color(hue[0] / 3.5, hue[1] / 3.5, hue[2] / 3.5).getHex(), 34 * Math.min(2, k) * q, 0.28, 6 + r * 2.4);
   }
   frostburst(x: number, z: number, r: number) {
     this.ring(x, z, r * 0.15, r * 1.05, COL.cold, 0.5, 0.9);
@@ -422,6 +425,7 @@ export class Fx {
   private mat = new THREE.Matrix4(); private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v3 = new THREE.Vector3(); private s3 = new THREE.Vector3();
   update(dt: number) {
     this.time.value += dt;
+    this.heat *= Math.exp(-dt * 3.5);
     const P = this.p;
     for (let i = P.n - 1; i >= 0; i--) {
       const t = (P.t[i] += dt), L = P.life[i];

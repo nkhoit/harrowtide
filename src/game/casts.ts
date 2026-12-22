@@ -259,7 +259,7 @@ export const FIRE: Record<string, Fn> = {
   cinderwall(c) {
     const { g, p, lv } = c, s = spec(c, p.m, {}, { ignite: 60 }), seg = 1.15, ring = lv >= 7, pts: [number, number][] = [];
     if (ring) for (let i = 0; i < 16; i++) pts.push([g.p.x + Math.sin((i / 16) * TAU) * p.r * 0.95, g.p.z + Math.cos((i / 16) * TAU) * p.r * 0.95]);
-    else for (let d = -p.r; d <= p.r; d += seg) pts.push([c.tx + Math.cos(c.aim) * d, c.tz - Math.sin(c.aim) * d]);
+    for (let d = -p.r; d <= p.r; d += seg) pts.push([c.tx + Math.cos(c.aim) * d, c.tz - Math.sin(c.aim) * d]);
     g.sfx('fire', 0.9, 0.8); g.wallBonus = p.x;
     pts.forEach(([x, z], i) => g.arms.after(i * 0.012, () => {
       g.fx.burst(x, 0.4, z, { n: 5, tile: [T.FLAME0, T.FLAME1], col: COL.fire, up: [2, 6], size: [0.8, 1.5], life: [0.3, 0.6], grow: 0.5 });

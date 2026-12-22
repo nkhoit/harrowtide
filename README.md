@@ -89,6 +89,8 @@ node tools/playtest.mjs --class thief --seconds 60 --shots "20,40"    # a bot pl
 node tools/playtest.mjs --class monk --seconds 260 --speed 5          # a full run, faster
 node tools/playtest.mjs --class wizard --at 480 --video               # jump to 8:00 and record
 node tools/uitest.mjs                                                 # every input and menu
+node tools/skilltest.mjs                                              # every skill and legendary power
+node tools/lineup.mjs lineup.png                                      # every enemy, posed
 node tools/fxsheet.mjs fx.png                                         # effects on a contact sheet
 ```
 
