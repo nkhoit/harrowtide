@@ -64,11 +64,27 @@ const box = async (i) => { const r = await (await p.$(`.slot[data-slot="${i}"]`)
 const before = await G(() => [...game.bar.slots]), [x0, y0] = await box(0), [x1, y1] = await box(4);
 await p.mouse.move(x0, y0); await W(100); await p.screenshot({ path: out + 'tip.png' }); await p.mouse.down(); await p.mouse.move((x0 + x1) / 2, y0 - 40, { steps: 5 }); await p.mouse.move(x1, y1, { steps: 5 }); await p.mouse.up();
 const after = await G(() => [...game.bar.slots]); ok('dragging swaps two slots', after[4] === before[0] && after[0] === before[4]);
-// Loot
-await G(() => { game.horde.clear(); game.arms.clear(); game.p.act = null; game.field.weapon(game.p.x + 1, game.p.z + 1, 'legendary'); }); await p.mouse.move(400, 300); await W(700); await p.screenshot({ path: out + 'loot.png' });
-ok('comparison panel shows', await p.isVisible('#compare')); let old = await G(() => game.weapon.uid);
-await p.keyboard.press('g'); await W(250); ok('G equips and drops the old weapon', await G((o) => game.weapon.uid !== o && game.field.drops.some((d) => d.w.uid === o), old)); ok('legendary equipped', await G(() => !!game.weapon.legendary));
+// Loot: walking up to an item compares it, G or a click swaps, an empty slot fills itself
+const drop = (slot, rarity, dx, dz, want) => G(([slot, rarity, dx, dz, want]) => { const f = game.field; for (let i = 0; i < 500; i++) { f.item(game.p.x + dx, game.p.z + dz, rarity, slot); const d = f.drops.at(-1); if (!want || d.cmp.verdict === want) return true; f.remove(d); } return false; }, [slot, rarity, dx, dz, want]);
+const clear = () => G(() => { game.horde.clear(); while (game.field.drops.length) game.field.remove(game.field.drops[0]); });
+await G(() => { game.horde.clear(); game.arms.clear(); game.p.act = null; game.p.travel = null; }); await clear(); await p.mouse.move(400, 300);
+await drop('helmet', 'magic', 4, 0); await W(400); ok('an item out of reach is only labelled', (await p.isVisible('.label')) && !(await p.isVisible('#compare')) && (await G(() => !game.gear.helmet)));
+await p.keyboard.down('d'); await W(900); await p.keyboard.up('d'); ok('walking over an item fills an empty slot', await G(() => game.gear.helmet?.slot === 'helmet' && !game.field.drops.length));
+for (const s of ['body', 'gloves', 'boots', 'amulet', 'ring']) { await drop(s, 'magic', 0.8, 0); await W(550); }
+ok('all seven slots are worn', await G(() => ['weapon', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring'].every((s) => game.gear[s]?.slot === s)));
+for (const want of ['upgrade', 'downgrade']) {
+  await clear(); ok(`found an ${want}`, await drop('body', 'magic', 0.7, 0.2, want)); await W(300); const t = await G(() => game.time); await W(150);
+  ok(`the comparison names the ${want} without pausing`, (await p.innerText('#compare .verdict b')).toLowerCase().includes(want) && (await G(() => game.time)) > t); await p.screenshot({ path: out + want + '.png' });
+  const said = await G(() => { const d = game.field.near, r = { uid: d.i.uid, dmg: d.cmp.damage, surv: d.cmp.survival, max: game.p.max, armour: game.s.armour, old: game.gear.body.uid, dArmour: d.i.base.value - game.gear.body.base.value }; return r; });
+  await p.keyboard.press('g'); await W(200);
+  ok('G swaps and leaves the old piece on the ground', await G((q) => game.gear.body.uid === q.uid && game.field.drops.length === 1 && game.field.drops[0].i.uid === q.old, said));
+  const back = await G(() => game.field.drops[0].cmp); ok('the old piece is now judged the other way', Math.sign(back.survival) === -Math.sign(said.surv), `${said.surv.toFixed(1)}% then ${back.survival.toFixed(1)}%`);
+}
+const life = await G(() => { game.p.hp = game.p.max / 2; return game.p.hp / game.p.max; }); for (let i = 0; i < 6; i++) { await p.keyboard.press('g'); await W(60); } ok('swapping back and forth does not heal', await G((l) => game.p.hp / game.p.max < l + 0.06, life));
+await clear(); await drop('weapon', 'legendary', 1, 1); await W(700); await p.screenshot({ path: out + 'loot.png' }); let old = await G(() => game.weapon.uid);
+await p.keyboard.press('g'); await W(250); ok('legendary weapon equipped, same type', await G((o) => game.weapon.uid !== o && !!game.weapon.legendary && game.weapon.type === 'staff', old));
 old = await G(() => game.weapon.uid); await p.click('.label'); await W(200); ok('clicking a label swaps back', await G((o) => game.weapon.uid !== o, old));
+await clear(); await drop('gloves', 'common', 3.2, -2.4, 'downgrade'); await W(300); ok('a worse item shrinks to a mark', (await p.$$('.label.junk')).length === 1 && !(await p.isVisible('#compare'))); await clear();
 // Corpses stay dead whatever lands on them afterwards
 ok('chilling or freezing a corpse does not revive it', await G(() => { const g = game, e = g.horde.spawn('shambler', g.p.x + 5, g.p.z), n = g.horde.alive; g.kill(e, 1, 0, 0.1, 'cold'); for (let i = 0; i < 60; i++) { g.afflict(e, 'chill', 9); g.freeze(e, 1); } g.kill(e, 1, 0, 0.1, 'cold'); return !e.alive && g.horde.alive === n - 1; }));
 // Chest and shrine
@@ -76,6 +92,12 @@ const r0 = await G(() => { const c = game.field.chests[0]; game.p.x = c.x + 1; g
 await G(() => { const s = game.field.shrines.find((q) => q.kind === 'wrath'); game.p.x = s.x + 1.8; game.p.z = s.z; }); await W(1700); ok('shrine grants its blessing', await G(() => game.buffs.has('wrath'))); await p.screenshot({ path: out + 'shrine.png' });
 // Pause, restart, death, change class
 await p.keyboard.press('Escape'); await W(150); const t0 = await G(() => game.time); await W(300); ok('Esc pauses', (await p.isVisible('#pause')) && (await G(() => game.time)) === t0); await p.screenshot({ path: out + 'pause.png' });
+ok('the pause screen shows seven items, seven skills and every relic', (await p.$$('.gear:not(.none)')).length === 7 && (await p.$$('.skill:not(.none)')).length === 7 && (await p.$$('#pause .relics li')).length === (await G(() => Object.keys(game.relics).length)));
+ok('nothing on it runs off the side', await G(() => [...document.querySelectorAll('.sheet > section')].every((s) => s.scrollWidth <= s.clientWidth + 1)));
+const was = await G(() => [...game.bar.slots]), row = async (i) => { const r = await (await p.$(`.skill[data-slot="${i}"]`)).boundingBox(); return [r.x + 30, r.y + 20]; }, [ax, ay] = await row(1), [bx, by] = await row(3);
+await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move((ax + bx) / 2, (ay + by) / 2, { steps: 4 }); await p.mouse.move(bx, by, { steps: 4 }); await p.mouse.up(); const is = await G(() => [...game.bar.slots]);
+ok('skills can be rearranged while paused', is[3] === was[1] && is[1] === was[3] && (await p.innerText('.skill[data-slot="3"] h3')).length > 2);
+await p.click('[data-a=config]'); ok('settings open from the pause screen', await p.isVisible('#pause [data-s=master]')); await p.click('[data-a=config]');
 await p.keyboard.press('Escape'); await W(200); ok('Esc resumes', (await G(() => game.time)) > t0);
 await G(() => { game.relics = { rib: 1 }; game.p.hp = 1; game.p.safe = 0; game.hurtPlayer(500, 0, 0, 1, null); }); ok("Saint's Rib revives once", await G(() => game.p.hp > 0 && !game.relics.rib));
 await G(() => { game.p.safe = 0; game.p.hp = 1; game.hurtPlayer(500, 0, 0, 1, null); }); await p.waitForSelector('#end', { timeout: 6000 }); ok('death shows the summary', true); await W(700);

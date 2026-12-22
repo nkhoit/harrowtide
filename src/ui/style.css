@@ -107,11 +107,11 @@ kbd { font: 700 13px/17px var(--body); color: var(--bone); background: #0a0908e6
 .item .power { color: var(--legendary); margin-top: 3px; } .item .power.gone { color: #f0705e; } .item .fl { color: #8c7a5a; font-style: italic; font-size: 14px; } .item .note { color: var(--teal); font-size: 14px; }
 .two { display: flex; gap: 20px; } .two div { font: 600 15px var(--body); } .two b { display: block; font: 700 30px/1 var(--title); }
 /* Beside the hero, where the eyes already are. */
-#compare { position: absolute; left: calc(50% + 170px); top: 47%; transform: translateY(-50%); width: 262px; padding: 9px 14px 10px; background: linear-gradient(90deg, #080706f2, #080706d0); border-left: 3px solid #5d4a30; text-shadow: 0 1px 3px #000; font-size: 16px; animation: card .1s; }
+#compare { position: absolute; left: calc(50% + 170px); top: 47%; transform: translateY(-50%); width: 278px; padding: 9px 14px 10px; background: linear-gradient(90deg, #080706f2, #080706d0); border-left: 3px solid #5d4a30; text-shadow: 0 1px 3px #000; font-size: 16px; animation: card .1s; }
 #compare.left { left: auto; right: calc(50% + 170px); }
 #compare:has(.v-upgrade) { border-color: #86e070; } #compare:has(.v-downgrade) { border-color: #f0705e; } #compare:has(.v-trade) { border-color: #f0c860; }
 @keyframes card { 0% { opacity: 0; } }
-.verdict { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; } .verdict b { font: 700 21px var(--title); } .verdict span { color: var(--dim); font-size: 14px; }
+.verdict { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; } .verdict b { font: 700 21px var(--title); white-space: nowrap; } .verdict span { text-align: right; color: var(--dim); font-size: 14px; }
 #compare .two { margin-bottom: 7px; } #compare .pair { margin-top: 6px; font-size: 14px; color: var(--dim); } #compare .take { margin-top: 5px; color: var(--gold); font-weight: 700; font-size: 15px; }
 #tip, .tip { position: absolute; width: 310px; padding: 0 4px; z-index: 9; font-size: 15px; } #tip h3, .tip h3 { font: 700 18px var(--title); color: var(--gold); } #tip .tags, .tip .tags { color: var(--dim); font-size: 13px; text-transform: capitalize; } #tip .next { color: var(--teal); margin-top: 4px; }
 .tip::before { inset: -22px; }

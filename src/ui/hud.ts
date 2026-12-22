@@ -7,7 +7,7 @@ import { armourCut } from '../game/damage';
 import type { Drop } from '../game/field';
 import { SHRINES } from '../game/field';
 import { CLASS_INFO, type Game, type GameUi } from '../game/game';
-import { SLOTS, offerText, type Offer } from '../game/levelup';
+import { SLOTS, nextText, type Offer } from '../game/levelup';
 import { attackOf, bonuses, skillBonus, worn, type Item } from '../game/loot';
 import { LANDMARKS, MAP_R } from '../game/map';
 
@@ -131,7 +131,7 @@ export class Hud implements GameUi {
       const d = SKILL[id!], lv = g.bar.levels[id!], bonus = castParams(g, id!).lv - lv, { p } = castParams(g, id!);
       t.innerHTML = `<h3>${d.name}</h3><div class="tags">Level ${lv}${bonus ? ` <span class="magic">+${bonus}</span>` : ''} &middot; ${d.tags.join(', ')}</div><div>${esc(d.desc)}</div>
         <div class="kind" style="color:var(--dim)">${p.m ? `${Math.round(p.m * 100)}% weapon damage` : ''}${p.cd ? ` &middot; ${(p.cd / (1 + g.s.cdr / 100)).toFixed(1)}s cooldown` : ''}</div>
-        ${lv < MAX_LEVEL ? `<div class="next">Next: ${esc(d.up[lv - 1].t)}</div>` : '<div class="next">Mastered</div>'}<div class="dim" style="font-size:13px">Drag to another slot to rebind</div>`;
+        <div class="next">${lv < MAX_LEVEL ? `Next: ${esc(nextText(id!, lv + bonus))}` : 'Mastered'}</div><div class="dim" style="font-size:13px">Drag to another slot to rebind</div>`;
     }
     t.classList.remove('hidden');
     const b = at.getBoundingClientRect();
@@ -195,11 +195,11 @@ export class Hud implements GameUi {
       const c = el('button', { className: 'panel card' });
       if (x.kind === 'boon') c.innerHTML = `<div class="num">${i + 1}</div><div class="pic" style="background-image:url(${icon('ui_gold')})"></div><h2>${x.boon.name}</h2><div class="lvl upg">Boon</div><p>${x.boon.text}</p>`;
       else {
-        const d = SKILL[x.id], big_ = x.level === 4 || x.level === MAX_LEVEL, leg = worn(g.gear).find((w) => w.legendary?.skill === x.id), slot = g.bar.slots.indexOf(null);
+        const d = SKILL[x.id], to = x.level + skillBonus(g.gear, x.id) + g.s.allSkills, big_ = x.kind === 'up' && (to === 4 || to === MAX_LEVEL), leg = worn(g.gear).find((w) => w.legendary?.skill === x.id), slot = g.bar.slots.indexOf(null);
         c.innerHTML = `<div class="num">${i + 1}</div><div class="pic" style="background-image:url(${icon('sk_' + x.id)})"></div><h2>${d.name}</h2>
           <div class="lvl ${x.kind === 'new' ? 'new' : 'upg'}">${x.kind === 'new' ? `New skill &middot; binds to ${{ RMB: 'right click', MMB: 'middle click' }[SLOTS[slot] as string] ?? SLOTS[slot]}` : `Level ${x.level - 1} &rarr; ${x.level}`}</div>
           ${pips(x.level - 1, true)}
-          <p class="${big_ ? 'big' : ''}">${esc(offerText(x))}</p><div class="tags">${d.tags.join(' &middot; ')}</div>${leg ? `<div class="syn">Empowered by ${esc(leg.name)}</div>` : ''}`;
+          <p class="${big_ ? 'big' : ''}">${esc(x.kind === 'new' ? d.desc : nextText(x.id, to - 1))}</p><div class="tags">${d.tags.join(' &middot; ')}</div>${leg ? `<div class="syn">Empowered by ${esc(leg.name)}</div>` : ''}`;
       }
       c.addEventListener('click', () => this.pick(i));
       c.addEventListener('mouseenter', () => g.sfx('hover', 0.25));
@@ -358,7 +358,7 @@ export class Hud implements GameUi {
       const d = SKILL[id], lv = g.bar.levels[id], c = castParams(g, id), p = c.p, up = c.lv - lv, cd = p.cd / (1 + s.cdr / 100);
       const facts = [p.m ? `hits for ${big(averageHit(s, w, { mult: p.m, elem: d.elem, tags: d.tags }))}` : '', cd ? `${cd.toFixed(1)}s cooldown` : '', d.tags.includes('area') && p.r ? `${p.r.toFixed(1)}m reach` : '', d.tags.includes('duration') && p.d ? `lasts ${p.d.toFixed(1)}s` : ''].filter(Boolean);
       return `<div class="skill" data-slot="${i}"><img class="ic" src="${icon('sk_' + id)}" alt="" draggable="false"><div><h3>${d.name}</h3><kbd>${keyName(i)}</kbd><span class="lvl">Level ${lv}${up ? ` <span class="magic">+${up}</span>` : ''}</span>${pips(lv)}
-        <p>${esc(d.desc)}</p><div class="facts">${facts.join(' &middot; ')}</div><div class="next">${lv < MAX_LEVEL ? `Next: ${esc(d.up[lv - 1].t)}` : 'Mastered'}</div></div></div>`;
+        <p>${esc(d.desc)}</p><div class="facts">${facts.join(' &middot; ')}</div><div class="next">${lv < MAX_LEVEL ? `Next: ${esc(nextText(id, c.lv))}` : 'Mastered'}</div></div></div>`;
     }).join('');
     const row = (n: string, v: string | number, show: unknown = v) => (show ? `<dt>${n}</dt><dd>${v}</dd>` : ''), pc = (n: string, v: number) => row(n, `${v > 0 ? '+' : ''}${Math.round(v)}%`, Math.round(v));
     const totals = `<div class="two big"><div><b>${big(damageRating(g.build, stand))}</b>damage</div><div><b>${big(survivalRating(g.build, stand))}</b>survival</div></div>

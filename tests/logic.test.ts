@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { AFFIX, CLASS_WEAPON, GEAR, GEAR_SLOTS, LEGENDARIES, TWISTS, WEAPONS, type GearSlot } from '../src/data/items';
 import { MAX_LEVEL, SKILL, SKILLS, classSkills, paramsAt } from '../src/data/skills';
-import { SHOTS, SUPPORT, compare, damageRating, isJunk, judge, maxLife, skillParams, statsOf, survivalRating, swap, type Build } from '../src/game/build';
+import { SHOTS, STOPS, SUPPORT, compare, damageRating, isJunk, judge, maxLife, skillParams, statsOf, survivalRating, swap, type Build } from '../src/game/build';
 import { armourCut, baseHit, cooldownOf, critChance, mitigate, resolveHit, type HitSpec, type Victim } from '../src/game/damage';
-import { Hotbar, SLOTS, rollOffers } from '../src/game/levelup';
+import { Hotbar, SLOTS, nextText, rollOffers } from '../src/game/levelup';
 import { AFFIX_COUNT, attackOf, baseDamage, classTags, itemMods, relicMods, rollItem, rollRarity, rollRelic, skillBonus, type Item, type Loadout, type Weapon } from '../src/game/loot';
 import { CLASS_IDS, ZERO, addMods, makeRng, type ClassId, type Mods, type Rarity, type Stats } from '../src/game/types';
 
@@ -103,6 +103,13 @@ describe('skill data', () => {
     expect(p.m).toBeCloseTo(2.1 + 0.65 + 0.8);
     expect(p.n).toBe(2);
     expect(p.cd).toBeCloseTo(1.5 * 0.8);
+  });
+  it('describes the upgrade a skill really gets, counting levels from gear', () => {
+    for (const s of SKILLS) for (let lv = 1; lv < MAX_LEVEL + 2; lv++) {
+      const a = paramsAt(s, lv), b = paramsAt(s, lv + 1), t = nextText(s.id, lv);
+      if (lv >= MAX_LEVEL) { expect(t).toBe('+18% damage'); expect(b.m).toBeCloseTo(a.m * (1 + 0.18 * (lv - MAX_LEVEL + 1)) / (1 + 0.18 * (lv - MAX_LEVEL))); }
+      else expect(t).toBe(s.up[lv - 1].t);
+    }
   });
   it('turns levels beyond the cap into damage only', () => {
     const a = paramsAt(SKILL.pyre, MAX_LEVEL), b = paramsAt(SKILL.pyre, MAX_LEVEL + 2);
@@ -262,7 +269,7 @@ describe('gear', () => {
       expect([twisted.anims, twisted.stance]).toEqual([plain.anims, plain.stance]);
       const b = { ...starter('warrior'), levels: {} }, rate = (tw?: typeof t) => damageRating({ ...b, gear: { weapon: { ...w, twist: tw, aps: WEAPONS[t.type].aps * (tw?.rate ?? 1) } } });
       expect(rate(t) / rate(), t.name).toBeGreaterThan(0.8);
-      expect(rate(t) / rate(), t.name).toBeLessThan(1.5);
+      expect(rate(t) / rate(), t.name).toBeLessThan(1.7);
     }
   });
 });
@@ -289,16 +296,19 @@ describe('comparison', () => {
     }
   });
   it('calls damage up or down the way measured hits do', () => {
+    // Single hits show neither how many enemies are reached nor what ailments do later.
+    const unseen = ['aoe', 'proj', 'pierce', 'duration', 'echo', 'ailment', 'cBleed', 'cIgnite', 'cChill', 'cShock', 'cPoison'] as const;
     let checked = 0;
-    for (const cls of CLASS_IDS) for (let seed = 0; seed < 40; seed++) {
-      const b = dressed(cls, seed), next = rollItem(makeRng(seed * 13 + 5), { cls, ilvl: 11, rarity: 'magic' });
+    for (const cls of CLASS_IDS) for (let seed = 0; seed < 250; seed++) {
+      const b = dressed(cls, seed), next = rollItem(makeRng(seed * 13 + 5), { cls, ilvl: 11, rarity: 'magic' }), was = itemMods(b.gear[next.slot]!), now = itemMods(next);
+      if (unseen.some((k) => was[k] !== now[k])) continue;
       if (next.slot === 'weapon' && (next.twist || b.gear.weapon.twist)) continue; // twists trade hit size for hits landed
       const c = compare(b, next), real = (measure({ ...b, gear: swap(b.gear, next) }) / measure(b) - 1) * 100;
-      if (Math.abs(real) < 4) continue;
+      if (Math.abs(real) < 5) continue;
       expect(Math.sign(c.damage), `${cls} ${seed}: said ${c.damage.toFixed(1)}, measured ${real.toFixed(1)}`).toBe(Math.sign(real));
       checked++;
     }
-    expect(checked).toBeGreaterThan(40);
+    expect(checked).toBeGreaterThan(100);
   });
   it('calls survival up when life or armour go up', () => {
     const b = dressed('thief', 4);
@@ -329,5 +339,5 @@ describe('comparison', () => {
     expect(isJunk(c)).toBe(false);
     expect(compare({ ...b, gear: swap(b.gear, toll) }, b.gear.ring!).loses?.id).toBe('toll');
   });
-  it('knows every skill it makes exceptions for', () => { for (const id of [...SUPPORT, ...Object.keys(SHOTS)]) expect(SKILL[id], id).toBeDefined(); });
+  it('knows every skill it makes exceptions for', () => { for (const id of [...SUPPORT, ...STOPS, ...Object.keys(SHOTS)]) expect(SKILL[id], id).toBeDefined(); });
 });

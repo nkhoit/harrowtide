@@ -65,6 +65,7 @@ export function rollOffers(rng: Rng, cls: ClassId, bar: Hotbar, opts: { count?: 
   return out;
 }
 
-export const offerText = (o: Offer) => (o.kind === 'boon' ? o.boon.text : o.kind === 'new' ? SKILL[o.id].desc : SKILL[o.id].up[o.level - 2].t);
+/** What the next level of a skill adds. `level` counts levels from gear, because those are what the upgrade builds on. */
+export const nextText = (id: string, level: number) => (level < MAX_LEVEL ? SKILL[id].up[level - 1].t : '+18% damage');
 
 export const xpForLevel = (level: number) => Math.round(3 + level * 3 + 0.86 * level ** 2);

@@ -48,6 +48,24 @@ function hitValue(s: Stats, w: Weapon, h: HitSpec) {
   return averageHit(s, w, h) * (1 + dot) * (1 + 0.2 * part('shock', s.cShock)) * (1 + 0.08 * part('chill', s.cChill));
 }
 const more = (base: number, extra: number) => (base + extra * 0.7) / base;
+/** Skills whose projectiles stop after a few enemies, so piercing helps them. */
+export const STOPS = new Set(['volley', 'vault', 'knives', 'siege', 'umbral', 'rime']);
+
+/** What the shape of the left click is worth. Halfway between one enemy, where only blows count, and a crowd, where every enemy reached does. */
+function spread(a: ReturnType<typeof attackOf>, s: Stats): number {
+  const wide = (1 + s.aoe / 100) ** 2, area = (m2: number) => Math.sqrt(1 + 0.5 * m2 * wide), foes = (n: number) => Math.sqrt(n);
+  switch (a.pattern) {
+    case 'arc': return area(a.range ** 2 * a.arc);
+    case 'fling': return area(a.range ** 2 * a.arc + 3) * more(3, s.proj);
+    case 'slam': return area(Math.PI * a.arc ** 2);
+    case 'line': return area(a.range * a.arc * 2);
+    case 'bolt': return area(Math.PI * a.arc ** 2) * more(1, s.proj);
+    case 'twin': return 2 * foes(2 + s.pierce) * more(2, s.proj);
+    case 'chain': return foes(a.arc + s.proj);
+    case 'arrow': return foes(3 + s.pierce) * more(1, s.proj);
+    case 'scatter': return 4 * foes(1 + s.pierce) * more(5, s.proj);
+  }
+}
 
 /**
  * Damage per second the build can be expected to do, summed over the left click and every damaging skill.
@@ -55,15 +73,14 @@ const more = (base: number, extra: number) => (base + extra * 0.7) / base;
  */
 export function damageRating(b: Build, s = statsOf(b)): number {
   const w = b.gear.weapon, atk = attackOf(w), haste = 1 + s.aspd / 100, wide = 1 + (0.6 * s.aoe) / 100;
-  const shots = { arc: 0, slam: 0, line: 0, bolt: 1, twin: 2, chain: 3, arrow: 1, scatter: 3, fling: 0 }[atk.pattern], blows = atk.pattern === 'twin' ? 2 : atk.pattern === 'scatter' ? 3 : atk.pattern === 'fling' ? 1.4 : 1;
-  let total = hitValue(s, w, { mult: atk.mult, elem: atk.elem, tags: atk.tags, ailment: atk.ailment }) * blows * w.aps * haste * (shots ? more(shots, s.proj) : 1) * (['arrow', 'twin', 'scatter', 'chain'].includes(atk.pattern) ? 1 : wide);
+  let total = 0.6 * hitValue(s, w, { mult: atk.mult, elem: atk.elem, tags: atk.tags, ailment: atk.ailment }) * spread(atk, s) * w.aps * haste;
   for (const id in b.levels) {
     if (SUPPORT.has(id)) continue;
     const d = SKILL[id], { lv, p } = skillParams(b.levels[id], b.gear, s, id), has = (t: (typeof d.tags)[number]) => d.tags.includes(t);
     const growth = 1.22 ** (Math.min(lv, MAX_LEVEL) - 1) * (1 + Math.max(0, lv - MAX_LEVEL) * 0.18);
     const pace = has('channel') || has('summon') ? haste : (p.cd + d.time) / (p.cd / (1 + s.cdr / 100) + d.time / haste);
     const echo = d.anim && !has('channel') && !has('movement') ? 1 + s.echo / 100 : 1;
-    total += 1.5 * growth * pace * echo * hitValue(s, w, { mult: 1, elem: d.elem, tags: d.tags }) * (SHOTS[id] ? more(Math.max(1, SHOTS[id](p)), s.proj) : 1) * (has('area') ? wide : 1) * (has('duration') ? 1 + (0.5 * s.duration) / 100 : 1);
+    total += 1.5 * growth * pace * echo * hitValue(s, w, { mult: 1, elem: d.elem, tags: d.tags }) * (SHOTS[id] ? more(Math.max(1, SHOTS[id](p)), s.proj) : 1) * (STOPS.has(id) ? Math.sqrt(1 + s.pierce / 3) : 1) * (has('area') ? wide : 1) * (has('duration') ? 1 + (0.5 * s.duration) / 100 : 1);
   }
   return total;
 }

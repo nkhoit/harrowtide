@@ -4,7 +4,7 @@ import '@fontsource/alegreya-sans/latin-500.css';
 import '@fontsource/alegreya-sans/latin-700.css';
 import './ui/style.css';
 import * as THREE from 'three';
-import { CLASS_WEAPON, LEGENDARIES } from './data/items';
+import { CLASS_WEAPON, LEGENDARIES, TWISTS } from './data/items';
 import { classSkills } from './data/skills';
 import { Assets, reveal } from './engine/assets';
 import { Audio } from './engine/audio';
@@ -220,4 +220,4 @@ async function boot() {
 }
 boot().catch((e) => { console.error(e); title.append(el('div', { style: 'font-size:18px;color:#e06252;background:#000c;padding:12px 20px' }, `Could not start: ${esc(String(e?.message ?? e))}`)); });
 requestAnimationFrame(frame);
-Object.assign(window, { harrow: { view, get game() { return game; }, start: startRun, settings, audio, stream: () => audio.stream(), skills: classSkills, legendaries: (c: ClassId) => LEGENDARIES.filter((l) => l.cls === c) } });
+Object.assign(window, { harrow: { view, get game() { return game; }, start: startRun, settings, audio, stream: () => audio.stream(), skills: classSkills, twists: TWISTS, legendaries: (c: ClassId) => LEGENDARIES.filter((l) => l.cls === c) } });

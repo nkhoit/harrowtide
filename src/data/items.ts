@@ -36,15 +36,15 @@ export const CLASS_WEAPON: Record<ClassId, WeaponType> = { warrior: 'sword', wiz
 export interface Twist { id: string; type: WeaponType; name: string; how: string; mult: number; rate: number; base: Partial<Pick<WeaponBase, 'pattern' | 'range' | 'arc' | 'elem' | 'tags' | 'weight'>>; ailment?: Partial<Record<Ailment, number>> }
 export const TWISTS: Twist[] = [
   { id: 'reaping', type: 'sword', name: 'Reaping', how: 'Wide sweeps that reach further', mult: 1, rate: 0.95, base: { range: 3.6, arc: 1.7, weight: 0.6 } },
-  { id: 'quaking', type: 'sword', name: 'Quaking', how: 'Slow blows that break the ground and stagger', mult: 1.6, rate: 0.7, base: { pattern: 'slam', range: 2.4, arc: 2.5, tags: ['melee', 'area', 'phys'], weight: 1 } },
+  { id: 'quaking', type: 'sword', name: 'Quaking', how: 'Slow blows that break the ground and stagger', mult: 1.4, rate: 0.7, base: { pattern: 'slam', range: 2.4, arc: 2.5, tags: ['melee', 'area', 'phys'], weight: 1 } },
   { id: 'cinder', type: 'sword', name: 'Cinder-edged', how: 'Slashes of fire that ignite', mult: 1, rate: 1, base: { elem: 'fire', tags: ['melee', 'fire'] }, ailment: { ignite: 35 } },
-  { id: 'rimed', type: 'staff', name: 'Rimed', how: 'Fast pairs of seeking ice darts', mult: 0.42, rate: 1.6, base: { pattern: 'twin', arc: 0, elem: 'cold', tags: ['projectile', 'spell', 'cold'], weight: 0.2 }, ailment: { chill: 15 } },
-  { id: 'thundering', type: 'staff', name: 'Thundering', how: 'Lightning that chains to three', mult: 0.95, rate: 1.08, base: { pattern: 'chain', range: 9, arc: 3, elem: 'lightning', tags: ['spell', 'lightning'], weight: 0.4 }, ailment: { shock: 15 } },
+  { id: 'rimed', type: 'staff', name: 'Rimed', how: 'Fast pairs of seeking, piercing ice darts', mult: 0.55, rate: 1.6, base: { pattern: 'twin', arc: 0, elem: 'cold', tags: ['projectile', 'spell', 'cold'], weight: 0.2 }, ailment: { chill: 15 } },
+  { id: 'thundering', type: 'staff', name: 'Thundering', how: 'Lightning that chains to three', mult: 1.15, rate: 1.08, base: { pattern: 'chain', range: 9, arc: 3, elem: 'lightning', tags: ['spell', 'lightning'], weight: 0.4 }, ailment: { shock: 15 } },
   { id: 'longarmed', type: 'claw', name: 'Long-armed', how: 'Wide rakes that reach further', mult: 0.9, rate: 1, base: { range: 3.5, arc: 1.7, weight: 0.4 } },
   { id: 'skewering', type: 'claw', name: 'Skewering', how: 'Thrusts that skewer a line', mult: 0.9, rate: 1, base: { pattern: 'line', range: 5, arc: 0.7 } },
   { id: 'stormbound', type: 'claw', name: 'Stormbound', how: 'Rakes of lightning that shock', mult: 1, rate: 1, base: { elem: 'lightning', tags: ['melee', 'lightning'] }, ailment: { shock: 25 } },
   { id: 'splintering', type: 'bow', name: 'Splintering', how: 'A close-range spread of five arrows', mult: 0.42, rate: 0.85, base: { pattern: 'scatter', range: 9, arc: 5, weight: 0.6 } },
-  { id: 'bursting', type: 'bow', name: 'Bursting', how: 'Arrows that burst into flame', mult: 0.95, rate: 0.95, base: { pattern: 'bolt', arc: 1.7, elem: 'fire', tags: ['projectile', 'area', 'fire'] }, ailment: { ignite: 25 } },
+  { id: 'bursting', type: 'bow', name: 'Bursting', how: 'Arrows that burst into flame', mult: 0.9, rate: 0.95, base: { pattern: 'bolt', arc: 1.7, elem: 'fire', tags: ['projectile', 'area', 'fire'] }, ailment: { ignite: 25 } },
   { id: 'flying', type: 'dagger', name: 'Flying', how: 'Stabs that also throw a knife', mult: 0.85, rate: 1, base: { pattern: 'fling' } },
   { id: 'weeping', type: 'dagger', name: 'Weeping', how: 'Stabs of venom that poison', mult: 0.85, rate: 1, base: { elem: 'poison', tags: ['melee', 'poison'] }, ailment: { poison: 60 } },
 ];

@@ -59,7 +59,7 @@ export class Game {
   fx: Fx; crowds: Record<string, Crowd>;
   map: GameMap; horde: Horde; arms: Arsenal; field: Field; director: Director; bossAI: BossAI; p: Player;
   // Scratch state owned by individual skills.
-  channelT = 0; beat = 0; bells: { zone: Zone; toll: (k: number) => void }[] = [];
+  channelT = 0; beat = 0; bells: { zone: Zone; toll: (k: number, knock?: number) => void }[] = [];
   markJump = false; markCrit = false; venomBurst = false; wallBonus = 0; ballistaYaw = Math.PI;
   private stopT = 0; private stopBudget = 0.11; private slowT = 0; private slowK = 1;
   private nail = 0; private drum = 0; private drumT = 0; private beamSet: { n: number; w: number; until: number; shapes: FxShape[] } = { n: 0, w: 1, until: 0, shapes: [] };
