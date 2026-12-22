@@ -44,7 +44,7 @@ export class BossAI {
       if (e.bossStep % 5 === 0) this.start(e, 'brood', 'roar', 1.4);
       else if (close && r < 0.3) { const t = this.start(e, 'swing', 'attack', 1.1); this.cone(e, 5.4, t); }
       else if (r < 0.62) this.start(e, 'orbs', 'cast', 1.4);
-      else { const t = this.start(e, 'pools', 'hex', 1.2), n = e.angry ? 7 : 4; for (let i = 0; i < n; i++) { const x = p.x + p.vx * 0.4 + (i ? (R() - 0.5) * 11 : 0), z = p.z + p.vz * 0.4 + (i ? (R() - 0.5) * 9 : 0), w = t + 0.35 + i * 0.12; g.fx.telegraph(x, z, 2.5, w); g.arms.after(w, () => this.geyser(x, z, 2.5, e.dmg)); } }
+      else { const t = this.start(e, 'pools', 'hex', 1.2), n = e.angry ? 7 : 4; for (let i = 0; i < n; i++) { const x = p.x + p.vx * 0.4 + (i ? (R() - 0.5) * 11 : 0), z = p.z + p.vz * 0.4 + (i ? (R() - 0.5) * 9 : 0), w = t + 0.35 + i * 0.12; g.fx.telegraph(x, z, 2.5, w); g.arms.after(w, () => this.geyser(x, z, 2.5, e.dmg, e)); } }
     } else {
       if (e.bossStep % 6 === 0) this.start(e, 'summon', 'roar', 1.5);
       else if (close && r < 0.5) { const second = R() < 0.5, t = this.start(e, 'swing', second ? 'sweep' : 'attack', 1.2); this.cone(e, 7, t); }
@@ -66,7 +66,7 @@ export class BossAI {
         break;
       }
       case 'slam': {
-        this.crash(t.x, t.z, 4.4, e.dmg * 1.25);
+        this.crash(t.x, t.z, 4.4, e.dmg * 1.25, e);
         const n = e.angry ? 2 : 1;
         for (let i = 1; i <= n; i++) g.arms.after(0.45 * i, () => { g.fx.ring(t.x, t.z, 3, 4.5 + i * 3, [1.4, 0.8, 0.4], 0.5, 1.2); const d = Math.hypot(p.x - t.x, p.z - t.z); if (d > 3 && d < 5.5 + i * 2.4) g.hurtPlayer(e.dmg * 0.5, t.x, t.z, 0.8, e); });
         break;
@@ -82,7 +82,7 @@ export class BossAI {
       }
       case 'rift': {
         const n = e.angry ? 5 : 3;
-        this.crash(e.x + Math.sin(e.yaw) * 3, e.z + Math.cos(e.yaw) * 3, 3, e.dmg);
+        this.crash(e.x + Math.sin(e.yaw) * 3, e.z + Math.cos(e.yaw) * 3, 3, e.dmg, e);
         for (let k = 0; k < n; k++) {
           const a = e.yaw + (k - (n - 1) / 2) * 0.42, ex = e.x, ez = e.z;
           for (let d = 2; d < 19; d += 1.6) g.arms.after(d * 0.014, () => { const x = ex + Math.sin(a) * d, z = ez + Math.cos(a) * d; g.fx.decal(D.CRACK, x, z, 3.2, EMBER, 0.9, 1.6, true); g.fx.burst(x, 0.4, z, { n: 4, tile: [T.FLAME0, T.FLAME1], col: EMBER, up: [3, 8], size: [0.8, 1.6], life: [0.3, 0.6], grow: 0.4 }); g.fx.rocks(x, z, 1, 3); });
@@ -92,16 +92,16 @@ export class BossAI {
       }
     }
   }
-  private crash(x: number, z: number, r: number, dmg: number) {
+  private crash(x: number, z: number, r: number, dmg: number, src: Enemy) {
     const g = this.g, p = g.p;
     g.fx.dust(x, z, r, 16); g.fx.rocks(x, z, r, 20); g.fx.ring(x, z, 0.5, r * 1.25, [1.5, 0.9, 0.5], 0.5, 1.4); g.fx.decal(D.CRACK, x, z, r * 2.1, [0.01, 0.01, 0.01], 0.95, 14); g.view.flash(x, 2, z, 0xff9a50, 60, 0.3);
     g.view.shake(0.7); g.sfx('slam', 1.1, 0.65, x);
-    if (Math.hypot(p.x - x, p.z - z) < r + p.r) g.hurtPlayer(dmg, x, z, 1.4, null);
+    if (Math.hypot(p.x - x, p.z - z) < r + p.r) g.hurtPlayer(dmg, x, z, 1.4, src);
   }
-  private geyser(x: number, z: number, r: number, dmg: number) {
+  private geyser(x: number, z: number, r: number, dmg: number, src: Enemy) {
     const g = this.g;
     g.fx.pillar(x, z, 6, r * 0.7, BRINE, 0.6, 1.2); g.fx.ring(x, z, 0.3, r * 1.15, BRINE, 0.4, 1); g.fx.burst(x, 0.3, z, { n: 14, tile: [T.SPLASH, T.BLOOD, T.SMOKE1], col: BRINE, a: 0.7, up: [4, 11], speed: [0.5, 3], size: [0.4, 1.1], life: [0.4, 0.8], grav: 16 }); g.sfx('splash', 0.6, 0.9 + R() * 0.2, x);
-    if (Math.hypot(g.p.x - x, g.p.z - z) < r + g.p.r) g.hurtPlayer(dmg * 0.8, x, z, 0.7, null);
+    if (Math.hypot(g.p.x - x, g.p.z - z) < r + g.p.r) g.hurtPlayer(dmg * 0.8, x, z, 0.7, src);
   }
 
   died(e: Enemy) {
