@@ -24,6 +24,8 @@ Pushes to `main` run the [deployment workflow](.github/workflows/deploy.yml) on 
 
 The workflow uses the `HARROWTIDE_URL` repository variable and the `AZURE_STATIC_WEB_APPS_API_TOKEN` Actions secret for this app. To retry, run the workflow on `main`. To roll back a change, revert it on `main` and let the same checks deploy the revert.
 
+After the live revision check, a separate job requests a [fresh arcade build](https://github.com/nkhoit/games.khoit.dev/actions/workflows/deploy.yml). It needs the `ARCADE_DISPATCH_TOKEN` Actions secret (fine-grained GitHub token, only `nkhoit/games.khoit.dev`, Actions: read and write). If unset, the job warns and the standalone game stays live. The arcade still checks periodically; you can also run **Publish arcade** on `main` manually. The arcade selects the deployed revision itself and reruns its own checks before publishing.
+
 ## Controls
 
 | Input | Action |
