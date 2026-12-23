@@ -6,6 +6,7 @@
   "mimeTypes": {
     ".glb": "model/gltf-binary",
     ".ogg": "audio/ogg",
-    ".webp": "image/webp"
+    ".webp": "image/webp",
+    ".webmanifest": "application/manifest+json"
   }
 }

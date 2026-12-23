@@ -25,6 +25,9 @@ for n, w in (("ui_orb", 420), ("ui_panel", 512), ("ui_slot", 192), ("ui_logo", 1
     im = trim(Image.open(ART / f"ui/{n}.webp").convert("RGBA"))
     im.resize((w, round(w * im.height / im.width)), Image.LANCZOS).save(PUB / f"ui/{n}.webp", quality=90, method=6)
 Image.open(ART / "ui/title.webp").convert("RGB").save(PUB / "ui/title.webp", quality=84, method=6)
+# The home-screen icon. iOS wants an opaque PNG and rounds the corners itself.
+for w in (180, 192, 512):
+    Image.open(ART / "ui/app_icon.webp").convert("RGB").resize((w, w), Image.LANCZOS).save(PUB / f"ui/app-{w}.png", optimize=True)
 
 
 def tileable(im, size=1024, band=0.16):
