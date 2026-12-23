@@ -108,7 +108,7 @@ blender -b --python tools/blender/preview.py -- out.png public/models/hero_monk.
 
 **Music.** `python tools/gen_audio.py` synthesises the four music stems. Needs NumPy, SciPy and ffmpeg.
 
-**Sound effects.** Generated with ElevenLabs from the prompts in `art/sfx.json`, one to six takes each, so frequent sounds do not repeat. The chosen takes are committed in `art/sfx/raw`, and `python tools/gen_sfx.py --export` trims, levels and encodes them into `public/audio` without spending anything. Each entry's `level` is its loudness in the game. Needs NumPy and ffmpeg.
+**Sound effects.** Generated with ElevenLabs from the prompts in `art/sfx.json`, one to six takes each, so frequent sounds do not repeat. The chosen takes are committed in `art/sfx/raw`, and `python tools/gen_sfx.py --export` trims, levels and encodes them into `public/audio` without spending anything. Each entry's `level` is its loudness in the game. An entry with a `mix`, such as the level-up sound, is layered from takes of other entries. Needs NumPy and ffmpeg.
 
 Making new takes needs an `ELEVENLABS_API_KEY` and spends credits (about 10 per second of audio). Existing takes are never requested again, and `--budget` caps each run:
 

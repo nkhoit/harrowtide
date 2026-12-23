@@ -6,7 +6,8 @@ python tools/gen_sfx.py --only slam --spare 3             also request three spa
 python tools/gen_sfx.py --pick "slam:1,4,5 crit:2,3"      keep these, in this order, and set the rest aside
 python tools/gen_sfx.py --export                          only rebuild public/audio, spends nothing
 
-art/sfx.json                  prompts, lengths, how many takes to keep, loudness at volume 1
+art/sfx.json                  prompts, lengths, how many takes to keep, loudness at volume 1. A sound with a "mix" is layered from
+                              other entries' takes, [take, LUFS, start in seconds, semitones] each; entries marked "part" are only used that way
 art/sfx/raw/<name>_<n>.mp3    kept takes as delivered (committed); existing files are never requested again
 art/sfx/{takes,rejected}      trimmed takes for listening, and discarded ones (ignored by git)
 art/sfx/ledger.jsonl          credits charged per request; --budget caps what one run may spend
@@ -159,7 +160,7 @@ def fetch(cfg, names, spare, budget):
     key, lock, past = api_key(), threading.Lock(), ledger()
     rate = max((r["credits"] / r["seconds"] for r in past if r["reported"]), default=DOCUMENTED_RATE)
     state = {"spent": 0, "reserved": 0.0, "stop": None}
-    jobs = [(n, t) for n in names for t in range(1, cfg["sounds"][n]["keep"] + spare + 1) if not (RAW / f"{n}_{t}.mp3").exists()]
+    jobs = [(n, t) for n in names if "mix" not in cfg["sounds"][n] for t in range(1, cfg["sounds"][n]["keep"] + spare + 1) if not (RAW / f"{n}_{t}.mp3").exists()]
 
     def job(j):
         name, take = j
@@ -194,6 +195,27 @@ def own_takes(name):
     return sorted((f for f in RAW.glob("*.mp3") if f.stem.rsplit("_", 1)[0] == name), key=lambda f: int(f.stem.rsplit("_", 1)[1]))
 
 
+def blend(cfg, layers):
+    parts = []
+    for take, lufs, at, semitones in layers:
+        y, _ = trim(decode(RAW / f"{take}.mp3"), cfg["sounds"][take.rsplit("_", 1)[0]])
+        to = np.arange(0, len(y) - 1, 2 ** (semitones / 12))
+        y = np.stack([np.interp(to, np.arange(len(y)), c) for c in y.T], 1)
+        parts.append((int(at * SR), y * 10 ** ((lufs - loudness(y)) / 20)))
+    o = np.zeros((max(i + len(y) for i, y in parts), 2))
+    for i, y in parts:
+        o[i:i + len(y)] += y
+    return o
+
+
+def finished(cfg, name):
+    """Every take of a sound as (name, source, trimmed audio, seconds cut from the front)."""
+    s = cfg["sounds"][name]
+    if "mix" in s:
+        return [(f"{name}_{i}", x, *trim(x, s)) for i, m in enumerate(s["mix"], 1) for x in [blend(cfg, m)]]
+    return [(f.stem, raw, *trim(raw, s)) for f in own_takes(name) for raw in [decode(f)]]
+
+
 def process(cfg, names):
     path = OUT / "report.json"
     report = json.loads(path.read_text()) if path.exists() else {}
@@ -201,13 +223,11 @@ def process(cfg, names):
         s = cfg["sounds"][name]
         for k in [k for k in report if k.rsplit("_", 1)[0] == name]:
             del report[k]
-        for f in own_takes(name):
-            raw = decode(f)
-            y, cut = trim(raw, s)
-            encode(TAKES / f"{f.stem}.flac", y)
+        for stem, raw, y, cut in finished(cfg, name):
+            encode(TAKES / f"{stem}.flac", y)
             m, bad = measure(raw, y, cut, s)
-            report[f.stem] = {**m, "flags": bad}
-            print(f"{f.stem:14} {m['length']:.2f}s attack {m['attack_ms']:6.1f}ms hits {m['hits']} {m['lufs']:6.1f}LUFS centre {m['centroid']:5}Hz <150 {m['below_150']:.2f} >4k {m['above_4k']:.2f} mono {m['mono_loss_db']:.1f} end {m['end_db']:.0f}dB  {', '.join(bad)}")
+            report[stem] = {**m, "flags": bad}
+            print(f"{stem:14} {m['length']:.2f}s attack {m['attack_ms']:6.1f}ms hits {m['hits']} {m['lufs']:6.1f}LUFS centre {m['centroid']:5}Hz <150 {m['below_150']:.2f} >4k {m['above_4k']:.2f} mono {m['mono_loss_db']:.1f} end {m['end_db']:.0f}dB  {', '.join(bad)}")
     path.write_text(json.dumps(report, indent=1))
 
 
@@ -231,13 +251,14 @@ def export(cfg):
     GAME.mkdir(parents=True, exist_ok=True)
     index, pack = {}, b""
     for name, s in cfg["sounds"].items():
+        if s.get("part"):
+            continue
         index[name] = []
-        for f in own_takes(name):
-            y, _ = trim(decode(f), s)
+        for stem, _, y, _ in finished(cfg, name):
             # Hits and casts are panned in the game, so only the big set pieces keep their own width.
             # A centred mono sound reaches each speaker 3 dB down, which the level has to make up for.
             y = at_level(y, s["level"], s.get("drive", 4)) if s.get("stereo") else at_level(np.repeat(y.mean(1, keepdims=True), 2, 1), s["level"] + 3, s.get("drive", 4))
-            dst = TAKES / f"{f.stem}.ogg"
+            dst = TAKES / f"{stem}.ogg"
             encode(dst, y if s.get("stereo") else y[:, :1], ["-c:a", "libvorbis", "-q:a", "4", "-fflags", "+bitexact"])
             index[name].append([len(pack), dst.stat().st_size])
             pack += dst.read_bytes()
