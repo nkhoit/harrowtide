@@ -17,7 +17,7 @@ export function statsOf(b: Build): Stats {
   if (b.relics.ledger) s.dmg += b.relics.ledger * Math.floor(b.kills / 50);
   return s;
 }
-export const maxLife = (b: Pick<Build, 'cls' | 'level'>, s: Stats) => CLASS_INFO[b.cls].hp * (1 + s.life / 100) * (1 + b.level * 0.022);
+export const maxLife = (b: Pick<Build, 'cls' | 'level'>, s: Stats) => CLASS_INFO[b.cls].hp * (1 + s.life / 100) * (1 + b.level * 0.034);
 
 /** A skill's level with gear, and its numbers with global area and duration applied. */
 export function skillParams(level: number, gear: Loadout, s: Stats, id: string): { lv: number; p: Params } {

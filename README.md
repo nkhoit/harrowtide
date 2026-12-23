@@ -64,7 +64,7 @@ Touch devices load smaller models and textures from `public/phone`, and have the
 
 ## How a run works
 
-- Each level offers three choices. While a slot is free these can be new skills. Once all seven are full, only upgrades appear. Skills go to level 7, with bigger changes at 4 and 7.
+- Each level offers three choices. While a slot is free these can be new skills. Once all seven are full, only upgrades appear. Skills go to level 7, with bigger changes at 4 and 7. A winning run usually masters three or four of the seven, so choices count to the end. `xpForLevel` in `src/game/levelup.ts` sets the pace.
 - Each class keeps one weapon type: sword, staff, claws, bow or daggers. The weapon is the left-click attack, and its damage feeds every skill. Some weapons carry a twist that changes the left click, such as a staff that throws ice darts or a bow that looses a close spread.
 - Six more slots fill from drops. Each rolls its own kind of bonus: helmets skills and cooldowns, body armour life and armour, gloves speed and critical hits, boots movement and dodging, amulets elements and rare magic, rings critical hits and life from killing.
 - Rarities run common, magic, rare, legendary. There is no backpack: a swap leaves the old piece on the ground. An empty slot takes the first piece you walk over.
@@ -148,6 +148,7 @@ With `npm run dev` running and Chrome installed:
 node tools/playtest.mjs --class thief --seconds 60 --shots "20,40"    # a bot plays with real key and mouse events
 node tools/playtest.mjs --class monk --seconds 260 --speed 5          # a full run, faster
 node tools/playtest.mjs --class wizard --at 480 --video               # jump to 8:00 and record
+node tools/playtest.mjs --class thief --seconds 800 --trace run.json  # level, experience and boss health through a run
 node tools/playtest.mjs --touch --class hunter --seconds 60           # the same bot with two thumbs on an emulated phone
 node tools/uitest.mjs                                                 # every input and menu
 node tools/touchtest.mjs                                              # every class by touch, at phone and tablet sizes

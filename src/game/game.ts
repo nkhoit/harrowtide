@@ -419,7 +419,7 @@ export class Game {
     this.xp += v * (1 + this.s.xp / 100) * (this.buffs.has('harvest') ? 2 : 1);
     while (this.xp >= this.xpNext) {
       this.xp -= this.xpNext; this.level++; this.pending++; this.xpNext = xpForLevel(this.level);
-      this.heal(this.p.max * 0.12);
+      this.heal(this.p.max * 0.18);
       this.fx.pillar(this.p.x, this.p.z, 9, 0.9, COL.gold, 0.9, 1.2); this.fx.ring(this.p.x, this.p.z, 0.4, 5.5, COL.gold, 0.6, 1); this.view.gold = 0.7; this.sfx('level', 0.9);
       for (const e of this.horde.near(this.p.x, this.p.z, 5, [])) if (!e.boss) { const l = Math.hypot(e.x - this.p.x, e.z - this.p.z) || 1; e.vx += ((e.x - this.p.x) / l) * 11; e.vz += ((e.z - this.p.z) / l) * 11; }
     }

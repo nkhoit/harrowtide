@@ -20,9 +20,9 @@ export const ENEMIES: Record<string, EnemyDef> = Object.fromEntries([
   e('wraith', 'en_wraith', 'Shroud', 46, 3.8, 14, 0.45, 4, 'melee', 1.7, 1.3, 0.6, 'bone', 1.4, 80, { ghost: true }),
   e('knight', 'en_knight', 'Drowned Knight', 135, 2.7, 22, 0.55, 8, 'melee', 2.3, 1.8, 2.5, 'plate', 1.4, 70, { armour: 30 }),
   e('brute', 'en_brute', 'Harbour Brute', 210, 2.5, 30, 0.95, 11, 'pound', 2.9, 2.6, 5, 'flesh', 1.8, 36),
-  e('warden', 'boss_warden', 'The Gibbet Warden', 7000, 3.0, 48, 1.3, 200, 'boss', 5, 2.2, 60, 'flesh', 2.4, 2),
+  e('warden', 'boss_warden', 'The Gibbet Warden', 4800, 3.0, 44, 1.3, 200, 'boss', 5, 2.2, 60, 'flesh', 2.4, 2),
   e('brine', 'boss_brine', 'Mother Brine', 48000, 2.6, 88, 1.1, 700, 'boss', 9, 2.0, 60, 'flesh', 2.4, 2),
-  e('king', 'boss_king', 'The Harrow King', 350000, 3.2, 135, 1.5, 0, 'boss', 6, 1.8, 90, 'plate', 2.8, 2),
+  e('king', 'boss_king', 'The Harrow King', 240000, 3.2, 135, 1.5, 0, 'boss', 6, 1.8, 90, 'plate', 2.8, 2),
 ].map((d) => [d.id, d]));
 
 export interface EliteMod { id: string; name: string; color: [number, number, number] }
@@ -39,8 +39,8 @@ export const TIMELINE: { t: number; mix: Record<string, number> }[] = [
   { t: 0, mix: { shambler: 10 } },
   { t: 0.6, mix: { shambler: 8, skeleton: 4 } },
   { t: 1.5, mix: { shambler: 6, skeleton: 5, crawler: 6 } },
-  { t: 2.5, mix: { shambler: 6, skeleton: 5, hound: 3, cultist: 1.2 } },
-  { t: 4, mix: { shambler: 4, skeleton: 6, ghoul: 4, cultist: 1.2, brute: 0.5 } },
+  { t: 2.5, mix: { shambler: 6, skeleton: 5, hound: 3, cultist: 0.8 } },
+  { t: 4, mix: { shambler: 4, skeleton: 6, ghoul: 4, cultist: 0.8, brute: 0.5 } },
   { t: 5.2, mix: { crawler: 8, ghoul: 4, hound: 3, bloater: 1.4, cultist: 1 } },
   { t: 6.5, mix: { skeleton: 7, wraith: 3, knight: 1.2, cultist: 1.4, brute: 0.6 } },
   { t: 8, mix: { shambler: 7, ghoul: 6, bloater: 1.6, knight: 1.6, hound: 3 } },
@@ -49,7 +49,7 @@ export const TIMELINE: { t: number; mix: Record<string, number> }[] = [
 ];
 export const BOSS_AT: { t: number; id: string }[] = [{ t: 4, id: 'warden' }, { t: 8, id: 'brine' }, { t: 12, id: 'king' }];
 
-export const hpScale = (min: number) => 1 + 0.24 * min + 0.1 * min * min + 0.022 * min ** 3;
+export const hpScale = (min: number) => 1 + 0.1 * min * min + 0.0165 * min ** 3;
 export const dmgScale = (min: number) => 1 + 0.09 * min + 0.048 * min * min;
 export const crowdTarget = (min: number) => Math.min(340, 24 + 21 * min + 1.1 * min * min);
 export const itemLevel = (min: number) => 1 + min * 2.1;

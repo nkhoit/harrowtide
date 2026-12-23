@@ -68,4 +68,5 @@ export function rollOffers(rng: Rng, cls: ClassId, bar: Hotbar, opts: { count?: 
 /** What the next level of a skill adds. `level` counts levels from gear, because those are what the upgrade builds on. */
 export const nextText = (id: string, level: number) => (level < MAX_LEVEL ? SKILL[id].up[level - 1].t : '+18% damage');
 
-export const xpForLevel = (level: number) => Math.round(3 + level * 3 + 0.86 * level ** 2);
+/** Experience from one level to the next. The first comes within seconds; the 3 sets the pace of the rest. */
+export const xpForLevel = (level: number) => 4 + 3 * level ** 2;

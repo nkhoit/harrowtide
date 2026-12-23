@@ -4,6 +4,7 @@
  *   node tools/playtest.mjs --class warrior --seconds 60 --shots 10,30,60 --out shots
  *   --url http://localhost:5173/   --speed 4 (steps the simulation faster)   --at 480 (jump to a time, with a plausible build)
  *   --headed   --video   --god   --size 1920x1080
+ *   --trace run.json (level, experience and boss health through the run, and when each level-up screen opened)
  *   --touch (an emulated phone played with two thumbs; the size defaults to 844x390)
  */
 import { chromium } from 'playwright';
@@ -63,6 +64,7 @@ const held = new Set();
 const key = async (k, on) => { if (on === held.has(k)) return; on ? held.add(k) : held.delete(k); await (on ? page.keyboard.down(k) : page.keyboard.up(k)); };
 const btn = async (b, on) => { if (on === held.has(b)) return; on ? held.add(b) : held.delete(b); await (on ? page.mouse.down({ button: b }) : page.mouse.up({ button: b })); };
 const log = [], fps = [];
+const trace = { cls, speed, touch: !!touch, points: [], picks: [], full: null };
 let next = 0, lastLog = 0, ended = null, picks = 0;
 const start = Date.now();
 
@@ -85,13 +87,15 @@ for (;;) {
     if (best) { const v = p.hero.tip.clone().set(best.x, 0.6, best.z).project(g.view.camera); sx = (v.x * 0.5 + 0.5) * innerWidth; sy = (-v.y * 0.5 + 0.5) * innerHeight; }
     const d = g.field.near; let take = false;
     if (d && !d.tried) { take = wants(d); d.tried = true; if (take) window.swaps = (window.swaps ?? 0) + 1; }
-    return { phase: g.phase, t: g.time, hp: p.hp, max: p.max, lvl: g.level, kills: g.kills, alive: g.horde.alive, fx, fz, sx, sy, near: near.length, take, bossHp: g.horde.bosses.filter((b) => b.alive).map((b) => b.hp / b.max), offers: g.phase === 'choose' ? document.querySelectorAll('.card').length : 0, close: near.filter((e) => Math.hypot(e.x - p.x, e.z - p.z) < 2).length, dps: g.dealt, won: g.won, gear: ['weapon', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring'].map((s) => g.gear[s]?.legendary?.name ?? g.gear[s]?.rarity[0] ?? '-').join(' '), armour: Math.round(g.s.armour), swaps: window.swaps ?? 0, ground: g.field.drops.length, relics: Object.values(g.relics).reduce((a, b) => a + b, 0), bar: g.bar.slots.map((i) => (i ? i + g.bar.levels[i] : '-')).join(' ') };
+    return { phase: g.phase, t: g.time, hp: p.hp, max: p.max, lvl: g.level, xp: g.xp, kills: g.kills, alive: g.horde.alive, fx, fz, sx, sy, near: near.length, take, bossHp: g.horde.bosses.filter((b) => b.alive).map((b) => b.hp / b.max), offers: g.phase === 'choose' ? document.querySelectorAll('.card').length : 0, close: near.filter((e) => Math.hypot(e.x - p.x, e.z - p.z) < 2).length, dps: g.dealt, won: g.won, gear: ['weapon', 'helmet', 'body', 'gloves', 'boots', 'amulet', 'ring'].map((s) => g.gear[s]?.legendary?.name ?? g.gear[s]?.rarity[0] ?? '-').join(' '), armour: Math.round(g.s.armour), swaps: window.swaps ?? 0, ground: g.field.drops.length, relics: Object.values(g.relics).reduce((a, b) => a + b, 0), bar: g.bar.slots.map((i) => (i ? i + g.bar.levels[i] : '-')).join(' ') };
   });
-  const el = (Date.now() - start) / 1000;
+  const el = (Date.now() - start) / 1000, last = trace.points.at(-1);
+  if (!last || s.t - last.t >= 1 || s.lvl !== last.lvl || s.bossHp.length !== last.boss.length) trace.points.push({ t: s.t, lvl: s.lvl, xp: s.xp, kills: s.kills, hp: s.hp / s.max, boss: s.bossHp });
+  if (trace.full === null && !s.bar.includes('-')) trace.full = s.t;
   if (s.phase === 'over') { ended = s; break; }
   if (s.phase === 'choose') {
     for (const k of [...held]) if (['left', 'right', 'middle'].includes(k)) await btn(k, false); else await key(k, false);
-    if (s.offers) { await page.waitForTimeout(320); if (picks++ === 1 || picks === 12) await page.screenshot({ path: `${out}/${cls}_level${picks}.png` }); await (touch ? tap('.card') : page.keyboard.press('Digit' + (1 + Math.floor(Math.random() * 3)))); await page.waitForTimeout(40); }
+    if (s.offers) { trace.picks.push(s.t); await page.waitForTimeout(320); if (picks++ === 1 || picks === 12) await page.screenshot({ path: `${out}/${cls}_level${picks}.png` }); await (touch ? tap('.card') : page.keyboard.press('Digit' + (1 + Math.floor(Math.random() * 3)))); await page.waitForTimeout(40); }
     continue;
   }
   if (touch) {
@@ -121,6 +125,9 @@ for (;;) {
 }
 if (ended) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${cls}_end.png` }); console.log('ENDED', ended.won ? 'VICTORY' : 'DEATH', 'at', (ended.t / 60).toFixed(2), 'min, level', ended.lvl, 'kills', ended.kills, '|', ended.bar, '|', ended.gear, '| armour', ended.armour, 'swaps', ended.swaps, 'relics', ended.relics, '| hurt by', await page.evaluate(() => Object.entries(window.game.hurtBy).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + ' ' + Math.round(v)).join(', '))); if (arg('restart', false)) { await (touch ? tap('#end [data-a=again]') : page.keyboard.press('Enter')); await page.waitForTimeout(1500); console.log('restarted, time', await page.evaluate(() => window.game.time.toFixed(2))); } }
 if (arg('video', false)) { const b64 = await page.evaluate(() => new Promise((r) => { window.rec.onstop = async () => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob(window.chunks)); }; window.rec.stop(); })); writeFileSync(`${out}/${cls}.webm`, Buffer.from(b64, 'base64')); }
+const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, levels = [1, 2, 4, 8, 12].flatMap((m) => { const p = trace.points.find((q) => q.t >= m * 60); return p ? `${m}m ${p.lvl}` : []; });
+console.log('LEVELS', levels.join(', '), '| hotbar full', trace.full === null ? 'never' : clock(trace.full), '| maxed', ((ended ?? log.at(-1))?.bar.match(/7(?= |$)/g) ?? []).length);
+if (arg('trace', false)) writeFileSync(arg('trace'), JSON.stringify({ ...trace, won: ended?.won ?? null, end: ended?.t ?? null, bar: (ended ?? log.at(-1))?.bar }));
 console.log('fps min', Math.min(...fps.map((f) => f.fps)).toFixed(0), 'avg', (fps.reduce((a, f) => a + f.fps, 0) / fps.length).toFixed(0), 'peak alive', Math.max(...fps.map((f) => f.alive)));
 console.log(errors.length ? 'CONSOLE:\n' + [...new Set(errors)].slice(0, 15).join('\n') : 'console clean');
 await browser.close();
