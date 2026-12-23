@@ -24,6 +24,7 @@ export class Audio {
   private took: Record<string, number> = {};
   private master: GainNode; private fx: GainNode; private dip: GainNode; private cues: GainNode; private music: GainNode;
   private stems: Record<string, GainNode> = {};
+  loaded = false; failed = false;
   private started = false; private voices = 0; private level = -1; private hold = 0;
   private heavyAt = -9; private onFlesh = false; private dipEnd = 0; private dipBy = 0;
 
@@ -45,10 +46,11 @@ export class Audio {
       ...LAYERS.map(async (l) => { this.buf['mus_' + l] = [await this.ctx.decodeAudioData(await get('mus_' + l))]; }),
       ...Object.entries(takes).map(async ([n, spans]) => { this.buf[n] = await Promise.all(spans.map(([at, size]) => this.ctx.decodeAudioData(pack.slice(at, at + size)))); }),
     ]);
+    this.loaded = true;
   }
-  /** Browsers only allow sound after a gesture. */
+  /** Browsers only allow sound after a gesture. iOS also takes it away for a call or the lock screen, and gives it back the same way. */
   unlock() {
-    void this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
     if (this.started || !this.buf.mus_ambient) return;
     this.started = true;
     const t = this.ctx.currentTime + 0.05;

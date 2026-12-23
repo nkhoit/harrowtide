@@ -6,6 +6,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 export type Quality = 'low' | 'medium' | 'high';
+/** Touch devices: sharpness as pixels per CSS pixel, and a ceiling on pixels drawn that keeps tablets in reach. */
+const HANDHELD: Record<Quality, { ratio: number; pixels: number }> = { high: { ratio: 2, pixels: 2.2e6 }, medium: { ratio: 1.5, pixels: 1.4e6 }, low: { ratio: 1.15, pixels: 0.9e6 } };
 
 const GRADE = {
   uniforms: {
@@ -38,7 +40,6 @@ const GRADE = {
     }`,
 };
 
-const FLASHES = 6;
 
 export class View {
   renderer: THREE.WebGLRenderer;
@@ -65,7 +66,7 @@ export class View {
   shakeScale = 1;
   quality: Quality = 'high';
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, private handheld = false) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -79,7 +80,7 @@ export class View {
     this.scene.add(this.hemi);
     const m = (this.moon = new THREE.DirectionalLight(0xa9cbe0, 2.7));
     m.castShadow = true;
-    m.shadow.mapSize.set(2048, 2048);
+    m.shadow.mapSize.setScalar(handheld ? 1024 : 2048);
     Object.assign(m.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 70 });
     m.shadow.bias = -0.0006;
     m.shadow.normalBias = 0.04;
@@ -87,13 +88,13 @@ export class View {
     this.scene.add(m, m.target);
     this.lantern = new THREE.PointLight(0xffb676, 46, 19, 1.5);
     this.scene.add(this.lantern);
-    for (let i = 0; i < FLASHES; i++) {
+    for (let i = 0; i < (handheld ? 3 : 6); i++) {
       const l = new THREE.PointLight(0xffffff, 0, 12, 1.8);
       this.scene.add(l);
       this.flashes.push({ l, t: 0, d: 1, i: 0 });
     }
 
-    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+    const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: handheld ? 0 : 4 });
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.36, 0.5, 1.0);
@@ -107,14 +108,14 @@ export class View {
   setQuality(q: Quality) {
     this.quality = q;
     this.moon.castShadow = q !== 'low';
-    const s = q === 'high' ? 2048 : 1024;
+    const s = q === 'high' && !this.handheld ? 2048 : 1024;
     if (this.moon.shadow.mapSize.x !== s) {
       this.moon.shadow.mapSize.set(s, s);
       this.moon.shadow.map?.dispose();
       this.moon.shadow.map = null;
     }
     for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      t.samples = q === 'high' ? 4 : 0;
+      t.samples = q === 'high' && !this.handheld ? 4 : 0;
       t.dispose();
     }
     this.resize();
@@ -122,7 +123,10 @@ export class View {
 
   resize() {
     const w = innerWidth, h = innerHeight;
-    const pr = Math.min(devicePixelRatio, this.quality === 'high' ? 1.5 : 1) * (this.quality === 'low' ? 0.75 : 1);
+    const H = HANDHELD[this.quality];
+    const pr = this.handheld ? Math.min(devicePixelRatio, H.ratio, Math.sqrt(H.pixels / (w * h))) : Math.min(devicePixelRatio, this.quality === 'high' ? 1.5 : 1) * (this.quality === 'low' ? 0.75 : 1);
+    // On a phone a hero is under a centimetre tall, so the camera comes in a little.
+    if (this.handheld) this.zoom = h < 500 ? 0.9 : 1;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(pr);
@@ -188,6 +192,12 @@ export class View {
     u.uLow.value += (this.low - u.uLow.value) * k;
     u.uPunch.value = this.punch;
     u.uGold.value = this.gold;
+  }
+
+  /** Rough size of everything drawn into: the picture, its depth, the bloom chain, shadows and the page's own buffers. */
+  get megabytes() {
+    const { width: w, height: h } = this.renderer.domElement, t = this.composer.renderTarget2, s = this.moon.castShadow ? this.moon.shadow.mapSize.x ** 2 * 4 : 0;
+    return (w * h * (8 + 12 * Math.max(1, t.samples) * +(t.samples > 0) + 4 + 7.4 + 12) + s) / 1048576;
   }
 
   set fade(v: number) { this.grade.uniforms.uFade.value = v; }

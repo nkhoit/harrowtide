@@ -10,6 +10,10 @@ export class Input {
   overUi = false;
   enabled = true;
   onKey?: (k: string, e: KeyboardEvent) => void;
+  /** Set on touch devices, where the aim is chosen rather than pointed. */
+  point: THREE.Vector3 | null = null;
+  onCast?: (id: string) => void;
+  onRelease?: () => void;
   private down = new Map<string, number>(); // key -> press order
   private tapped = new Map<string, number>(); // key -> time of last press
   private dirs = new Set<string>();
@@ -17,7 +21,7 @@ export class Input {
   private ray = new THREE.Raycaster(); private plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); private hit = new THREE.Vector3(0, 0, 1); private ndc = new THREE.Vector2();
 
   constructor(canvas: HTMLElement) {
-    const press = (k: string) => { if (!this.down.has(k)) { this.down.set(k, ++this.seq); this.tapped.set(k, performance.now()); } };
+    const press = (k: string) => this.press(k);
     addEventListener('keydown', (e) => {
       if (e.code === 'Space' || e.code === 'Tab' || (e.ctrlKey && ['KeyS', 'KeyD', 'KeyF', 'KeyR'].includes(e.code) && this.enabled)) e.preventDefault();
       if (e.repeat) return;
@@ -38,12 +42,15 @@ export class Input {
     addEventListener('auxclick', (e) => e.preventDefault());
     addEventListener('blur', () => this.release());
   }
-  private axes() {
+  /** `ago` makes a press count as older than it is, so that others come first. */
+  press(k: string, ago = 0) { if (!this.down.has(k)) { this.down.set(k, ++this.seq); this.tapped.set(k, performance.now() - ago); } }
+  lift(k: string) { this.down.delete(k); }
+  axes() {
     const h = (a: string, b: string) => +(this.dirs.has(a) || this.dirs.has(b));
     this.moveX = h('KeyD', 'ArrowRight') - h('KeyA', 'ArrowLeft');
     this.moveZ = h('KeyS', 'ArrowDown') - h('KeyW', 'ArrowUp');
   }
-  release() { this.down.clear(); this.tapped.clear(); this.dirs.clear(); this.axes(); }
+  release() { this.down.clear(); this.tapped.clear(); this.dirs.clear(); this.axes(); this.onRelease?.(); }
   held(k: string) { return this.down.has(k) || performance.now() - (this.tapped.get(k) ?? -1e9) < 170; }
   /** True once per press. */
   take(k: string) { const t = this.tapped.get(k); if (t === undefined || performance.now() - t > 200) return false; this.tapped.delete(k); return true; }
@@ -52,6 +59,7 @@ export class Input {
     return [...keys].sort((a, b) => (this.tapped.get(b) ?? 0) - (this.tapped.get(a) ?? 0));
   }
   aimOn(cam: THREE.Camera): THREE.Vector3 {
+    if (this.point) return this.point;
     this.ndc.set((this.mx / innerWidth) * 2 - 1, -(this.my / innerHeight) * 2 + 1);
     this.ray.setFromCamera(this.ndc, cam);
     // Aim at chest height so the cursor lands on bodies rather than behind them.

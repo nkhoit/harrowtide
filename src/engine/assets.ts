@@ -45,6 +45,11 @@ export function bodyMaterial(old: THREE.MeshStandardMaterial, env: THREE.Texture
   return new THREE.MeshStandardMaterial({ map: old.map, normalMap: old.normalMap, ...(orm ? { roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 } : { roughness: 0.72, metalness: 0.05, ...flat }), envMap: env, envMapIntensity: 1 });
 }
 
+/** Hands a texture's pixels back once they are on the GPU. They would otherwise stay in memory a second time. */
+function freeOnUpload(t: THREE.Texture) {
+  t.onUpdate = () => { const s = t.source, img = s.data as ImageBitmap; s.data = { width: img.width, height: img.height, complete: false }; img.close?.(); t.onUpdate = null; };
+}
+
 export class Assets {
   env: THREE.Texture | null = null;
   models: Record<string, GLTF> = {};
@@ -52,7 +57,11 @@ export class Assets {
   clips: Record<string, { height: number; clips: ClipMeta }> = {};
   props: Record<string, PropMeta> = {};
 
+  /** `light` loads the smaller copies that tools/phone.mjs makes. */
+  constructor(private light = false) {}
+
   async load(onProgress: (f: number) => void) {
+    const from = BASE + (this.light ? 'phone/' : '');
     const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new THREE.TextureLoader();
     let done = 0;
     const jobs: Promise<unknown>[] = [];
@@ -61,8 +70,11 @@ export class Assets {
     const json = (u: string) => fetch(BASE + u).then((r) => { if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); });
     step(json('models/clips.json').then((j) => (this.clips = j)));
     step(json('models/props.json').then((j) => (this.props = j)));
-    for (const id of [...ENEMY_MODELS, ...HEROES, ...WEAPON_MODELS, ...PROPS]) step(gl.loadAsync(`${BASE}models/${id}.glb`).then((g) => (this.models[id] = g)));
-    const tex = (key: string, file: string, srgb: boolean, repeat: boolean) => step(tl.loadAsync(`${BASE}tex/${file}.webp`).then((t) => {
+    for (const id of [...ENEMY_MODELS, ...HEROES, ...WEAPON_MODELS, ...PROPS]) step(gl.loadAsync(`${from}models/${id}.glb`).then((g) => {
+      this.models[id] = g;
+      if (this.light) g.scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; for (const t of [m?.map, m?.normalMap, m?.roughnessMap]) if (t) freeOnUpload(t); });
+    }));
+    const tex = (key: string, file: string, srgb: boolean, repeat: boolean) => step(tl.loadAsync(`${from}tex/${file}.webp`).then((t) => {
       // The ground shader linearises colour itself, so every texture here is sampled raw.
       t.colorSpace = THREE.NoColorSpace;
       if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -80,6 +92,15 @@ export class Assets {
       if (/^pr_(tree|wall|arch|crypt|gibbet|pillar|statue|boat|ribs|rock|bell|grave_b)/.test(id)) cutaway(m);
       if (m.map) m.map.anisotropy = 4;
     }
+  }
+
+  /** Rough size of the loaded textures on the GPU, with their mipmaps. */
+  get megabytes() {
+    const all = new Set<THREE.Texture>(Object.values(this.tex));
+    for (const id in this.models) this.models[id].scene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; for (const t of [m?.map, m?.normalMap, m?.roughnessMap]) if (t) all.add(t); });
+    let n = 0;
+    for (const t of all) { const i = t.image as { width: number; height: number }; n += (i.width * i.height * 16) / 3; }
+    return n / 1048576;
   }
 
   propMesh(id: string): THREE.Mesh<THREE.BufferGeometry, THREE.Material> {

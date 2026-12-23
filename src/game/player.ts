@@ -135,6 +135,7 @@ export class Player {
   }
 
   private spend(id: string) {
+    this.input.onCast?.(id);
     const c = (this.cool[id] ??= { t: 0, n: 0 }), cd = cooldownOf(castParams(this.g, id).p.cd * (id === 'glacial' && this.g.has('winterwalk') ? 0.5 : 1), this.g.s);
     if (cd <= 0) return;
     if (c.n === 0) c.t = cd;

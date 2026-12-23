@@ -4,18 +4,19 @@
  *   node tools/playtest.mjs --class warrior --seconds 60 --shots 10,30,60 --out shots
  *   --url http://localhost:5173/   --speed 4 (steps the simulation faster)   --at 480 (jump to a time, with a plausible build)
  *   --headed   --video   --god   --size 1920x1080
+ *   --touch (an emulated phone played with two thumbs; the size defaults to 844x390)
  */
 import { chromium } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1]?.startsWith('--') || process.argv[i + 1] === undefined ? true : process.argv[i + 1]; };
 const cls = arg('class', 'warrior'), seconds = +arg('seconds', 60), out = arg('out', 'shots'), url = arg('url', 'http://localhost:5173/'), speed = +arg('speed', 1), at = +arg('at', 0);
-const [W, H] = arg('size', '1920x1080').split('x').map(Number);
+const touch = arg('touch', false), [W, H] = arg('size', touch ? '844x390' : '1920x1080').split('x').map(Number);
 const shots = String(arg('shots', '')).split(',').filter(Boolean).map(Number);
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ channel: 'chrome', headless: !arg('headed', false), args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding'] });
-const page = await browser.newPage({ viewport: { width: W, height: H } });
+const page = await browser.newPage({ viewport: { width: W, height: H }, ...(touch ? { deviceScaleFactor: 3, isMobile: true, hasTouch: true } : {}) });
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text().slice(0, 400)}`); });
 page.on('pageerror', (e) => errors.push('pageerror: ' + (e.stack ?? e.message).slice(0, 700)));
@@ -26,10 +27,15 @@ await page.waitForSelector('#select .who', { timeout: 90000 });
 console.log('loaded in', ((Date.now() - t0) / 1000).toFixed(1), 's');
 await page.waitForTimeout(900);
 const spot = await page.evaluate((c) => { const n = [...document.querySelectorAll('#select .who')].find((e) => e.textContent.toLowerCase() === c); const b = n.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y - 120 }; }, cls);
-await page.mouse.move(spot.x, spot.y);
+// Two thumbs: one stays on the stick, the other taps.
+const cdp = touch ? await page.context().newCDPSession(page) : null, fingers = new Map();
+const finger = async (type, id, x, y) => { if (type !== 'touchEnd') fingers.set(id, { id, x, y }); await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [fingers.get(id)] : [...fingers.values()] }); if (type === 'touchEnd') fingers.delete(id); };
+const tap = async (sel) => { const r = await page.evaluate((s) => { const e = [...document.querySelectorAll(s)].filter((q) => q.checkVisibility()), b = e[Math.floor(Math.random() * e.length)]?.getBoundingClientRect(); return b && [b.x + b.width / 2, b.y + b.height / 2]; }, sel); if (!r) return; await finger('touchStart', 2, ...r); await page.waitForTimeout(40); await finger('touchEnd', 2); };
+if (touch) { await page.touchscreen.tap(spot.x, spot.y + 50); await page.waitForTimeout(300); await tap('#select .info .btn'); }
+else await page.mouse.move(spot.x, spot.y);
 await page.waitForTimeout(700);
 if (arg('title', false)) await page.screenshot({ path: `${out}/select_${cls}.png` });
-await page.mouse.click(spot.x, spot.y);
+if (!touch) await page.mouse.click(spot.x, spot.y);
 await page.waitForFunction(() => window.game);
 
 if (at) await page.evaluate((t) => {
@@ -85,15 +91,23 @@ for (;;) {
   if (s.phase === 'over') { ended = s; break; }
   if (s.phase === 'choose') {
     for (const k of [...held]) if (['left', 'right', 'middle'].includes(k)) await btn(k, false); else await key(k, false);
-    if (s.offers) { await page.waitForTimeout(320); if (picks++ === 1 || picks === 12) await page.screenshot({ path: `${out}/${cls}_level${picks}.png` }); await page.keyboard.press('Digit' + (1 + Math.floor(Math.random() * 3))); await page.waitForTimeout(40); }
+    if (s.offers) { await page.waitForTimeout(320); if (picks++ === 1 || picks === 12) await page.screenshot({ path: `${out}/${cls}_level${picks}.png` }); await (touch ? tap('.card') : page.keyboard.press('Digit' + (1 + Math.floor(Math.random() * 3)))); await page.waitForTimeout(40); }
     continue;
   }
+  if (touch) {
+    const l = Math.hypot(s.fx, s.fz), sx = W * 0.2, sy = H * 0.68;
+    if (l > 0.35) { if (!fingers.has(1)) await finger('touchStart', 1, sx, sy); await finger('touchMove', 1, sx + (s.fx / l) * 50, sy + (s.fz / l) * 41); } else if (fingers.has(1)) await finger('touchEnd', 1);
+    if (s.take) await tap('#compare');
+    else if (((s.close > 4 && s.hp < s.max * 0.7) || s.hp < s.max * 0.35) && Math.random() < 0.3) await tap('#dodge');
+    else if (s.near > 1 && Math.random() < 0.5) await tap('.slot:not(.lmb):not(.self):not(.empty):not(.off)');
+  } else {
   await page.mouse.move(Math.max(5, Math.min(W - 5, s.sx)), Math.max(5, Math.min(H - 150, s.sy)));
   await key('KeyD', s.fx > 0.35); await key('KeyA', s.fx < -0.35); await key('KeyS', s.fz > 0.35); await key('KeyW', s.fz < -0.35);
   await btn('left', s.near > 0); await btn('right', s.near > 0); await btn('middle', s.near > 1);
   for (const k of ['KeyQ', 'KeyE', 'KeyR', 'KeyT', 'KeyF']) await key(k, s.near > 1);
   if (s.take) await page.keyboard.press('KeyG');
   if (((s.close > 4 && s.hp < s.max * 0.7) || s.hp < s.max * 0.35) && Math.random() < 0.3) await page.keyboard.press('Space');
+  }
   if (el - lastLog > 5) {
     lastLog = el;
     const f = await page.evaluate(() => new Promise((r) => { let n = 0, worst = 0, a = performance.now(), l = a; const k = () => { const t = performance.now(); worst = Math.max(worst, t - l); l = t; if (++n < 40) requestAnimationFrame(k); else r({ fps: 40000 / (t - a), worst }); }; requestAnimationFrame(k); }));
@@ -105,7 +119,7 @@ for (;;) {
   if (el > seconds) break;
   await page.waitForTimeout(35);
 }
-if (ended) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${cls}_end.png` }); console.log('ENDED', ended.won ? 'VICTORY' : 'DEATH', 'at', (ended.t / 60).toFixed(2), 'min, level', ended.lvl, 'kills', ended.kills, '|', ended.bar, '|', ended.gear, '| armour', ended.armour, 'swaps', ended.swaps, 'relics', ended.relics, '| hurt by', await page.evaluate(() => Object.entries(window.game.hurtBy).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + ' ' + Math.round(v)).join(', '))); if (arg('restart', false)) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); console.log('restarted, time', await page.evaluate(() => window.game.time.toFixed(2))); } }
+if (ended) { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${cls}_end.png` }); console.log('ENDED', ended.won ? 'VICTORY' : 'DEATH', 'at', (ended.t / 60).toFixed(2), 'min, level', ended.lvl, 'kills', ended.kills, '|', ended.bar, '|', ended.gear, '| armour', ended.armour, 'swaps', ended.swaps, 'relics', ended.relics, '| hurt by', await page.evaluate(() => Object.entries(window.game.hurtBy).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + ' ' + Math.round(v)).join(', '))); if (arg('restart', false)) { await (touch ? tap('#end [data-a=again]') : page.keyboard.press('Enter')); await page.waitForTimeout(1500); console.log('restarted, time', await page.evaluate(() => window.game.time.toFixed(2))); } }
 if (arg('video', false)) { const b64 = await page.evaluate(() => new Promise((r) => { window.rec.onstop = async () => { const f = new FileReader(); f.onload = () => r(f.result.split(',')[1]); f.readAsDataURL(new Blob(window.chunks)); }; window.rec.stop(); })); writeFileSync(`${out}/${cls}.webm`, Buffer.from(b64, 'base64')); }
 console.log('fps min', Math.min(...fps.map((f) => f.fps)).toFixed(0), 'avg', (fps.reduce((a, f) => a + f.fps, 0) / fps.length).toFixed(0), 'peak alive', Math.max(...fps.map((f) => f.alive)));
 console.log(errors.length ? 'CONSOLE:\n' + [...new Set(errors)].slice(0, 15).join('\n') : 'console clean');
