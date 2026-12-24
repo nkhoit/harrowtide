@@ -1,3 +1,4 @@
+import { arcadeLaunch } from './arcade';
 import '@fontsource/cinzel/latin-600.css';
 import '@fontsource/cinzel/latin-700.css';
 import '@fontsource/alegreya-sans/latin-500.css';
@@ -153,6 +154,7 @@ function startRun(cls: ClassId, seed?: number) {
   mode = 'run'; paused = false; view.low = 0; view.hurt = 0; audio.duck(false); audio.intensity(0, true); audio.play('surge', 0.5);
   hud.banner('Survive the night', 'Twelve minutes until the Harrow King rises');
   Object.assign(window, { game });
+  arcadeLaunch();
 }
 
 const TOUCH_HELP = `<ul class="help"><li><b>Left thumb</b> anywhere on the left half to move</li><li><b>Tap a skill</b> to cast it at a good target, drag from it to aim, hold it to repeat</li><li><b>Your weapon</b> attacks by itself when something is in reach</li><li><b>Tap an item's name</b> or its card to swap</li><li><b>Skills set to Auto</b> cast themselves. Switch each one under Skills</li></ul>`;
