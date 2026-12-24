@@ -20,11 +20,10 @@ npm test           # logic tests
 
 ## Deployment
 
-Pushes to `main` run the [deployment workflow](.github/workflows/deploy.yml) on Node 24. It runs the logic tests, builds and starts a run in headless Chrome, then uploads only `dist/` to Azure Static Web Apps. Class select shows the short commit; `/build.txt` serves the full revision. Refresh to load the latest version.
+[Play on Khoi’s Arcade](https://games.khoit.dev/harrowtide/play/). Browser data stays with the site where you played. Keep runtime asset paths relative and storage keys namespaced.
 
-The workflow uses the `HARROWTIDE_URL` repository variable and the `AZURE_STATIC_WEB_APPS_API_TOKEN` Actions secret for this app. To retry, run the workflow on `main`. To roll back a change, revert it on `main` and let the same checks deploy the revert.
+The deployment workflow runs the tests and a production Chrome check. On `main` it uploads the compiled game to a revision-specific directory in this game’s Azure Blob container using a scoped GitHub OIDC identity. Front Door serves the game at `/harrowtide/play/`. The stable entry page selects the release and `build.txt` identifies it. To retry, dispatch the workflow on `main`; to roll back a release, revert it on `main`. No catalog rebuild is needed.
 
-Azure Front Door routes [arcade play](https://games.khoit.dev/harrowtide/play/) to this deployment without a second build. The arcade reads the deployed `build.txt` directly. Keep assets relative and browser storage namespaced.
 
 ## Controls
 
